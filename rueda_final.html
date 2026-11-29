@@ -325,6 +325,7 @@
 <script src="assets/caso.js"></script>
 <script src="assets/registro-comun.js"></script>
 <script src="assets/registro-diario.js"></script>
+<script src="assets/registro-abierto.js"></script>
 <script src="assets/hoy.js"></script>
 <script>
 /* ============================= CONFIG / STORAGE ============================= */
@@ -342,8 +343,8 @@ function renderAuthScreen(message, isError) {
   document.getElementById('app').innerHTML = `
     <div class="tok-auth">
       <img class="tok-logo" src="assets/tok/tok-lockup-horizontal-sin-bajada.svg" alt="Tok">
-      <h2>Entra a tu bitácora</h2>
-      <p style="font-size:16px;margin:0 0 28px;">Tu equipo y tu rendimiento, conectados.</p>
+      <h2>Entra o crea tu cuenta</h2>
+      <p style="font-size:16px;margin:0 0 28px;">Tu equipo y tu rendimiento, conectados.<br><span style="font-size:14.5px">Sin contraseña: te enviamos un link y un código a tu correo.</span></p>
       <input id="authEmail" type="email" placeholder="tu@email.com" autocomplete="email"
         style="width:100%;padding:12px 14px;border:1px solid var(--line);border-radius:10px;margin-bottom:12px;font-size:16px;box-sizing:border-box;"
         onkeydown="if(event.key==='Enter'){ event.preventDefault(); handleMagicLink(); }" />
@@ -417,6 +418,12 @@ async function handleLogout() {
 }
 
 function renderNotActivated(email) {
+  /* Registro abierto (assets/registro-abierto.js): la persona crea su bitácora sola. */
+  if (window.SizigiaAlta && currentUser) {
+    return SizigiaAlta.persona(document.getElementById('app'), { sb: supabaseClient, email: email, onDone: function () {
+      loadStateForUser(currentUser).then(function (ok) { if (ok) render(); else renderAuthScreen('No pudimos abrir tu bitácora. Vuelve a entrar.', true); });
+    } });
+  }
   document.getElementById('app').innerHTML = `
     <div class="tok-auth">
       <img class="tok-logo" src="assets/tok/tok-lockup-horizontal-sin-bajada.svg" alt="Tok">

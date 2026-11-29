@@ -18,6 +18,7 @@
 <script src="assets/linea-tiempo.js"></script>
 <script src="assets/ficha-profesional.js"></script>
 <script src="assets/caso.js"></script>
+<script src="assets/registro-abierto.js"></script>
 <style>
   :root { --ink:#131a17; --muted:#6b7280; --line:#e6e4e1; --accent:#0d9488; --canvas:#faf9f7; --paper:#fffffe; }
   * { box-sizing:border-box; }
@@ -57,7 +58,7 @@ const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&':'&am
 
 function loginScreen(msg, isErr) {
   app.innerHTML = '<div class="login"><img class="tok-logo" src="assets/tok/tok-lockup-horizontal-sin-bajada.svg" alt="Tok"><h1>Panel del equipo</h1><div class="tag">Tu equipo y tu rendimiento, conectados.</div>' +
-    '<p class="note" style="margin-top:16px;">Entra con el correo con el que te invitaron a Tok. Sin contraseña: te enviamos un link.</p>' +
+    '<p class="note" style="margin-top:16px;">Entra con tu correo. Si es tu primera vez, creas tu cuenta en un paso. Sin contraseña: te enviamos un link.</p>' +
     '<input type="email" id="email" placeholder="tucorreo@ejemplo.com"><button class="btn primary" style="width:100%" onclick="sendLink()">Enviar link de acceso</button>' +
     '<div class="msg ' + (isErr ? 'err' : '') + '">' + esc(msg || '') + '</div></div>';
 }
@@ -80,6 +81,10 @@ async function boot() {
   const { data } = await sb.auth.getSession();
   if (!data.session) return loginScreen();
   const { data: claimed, error: ce } = await sb.rpc('claim_professional');
+  if ((ce || !claimed) && window.SizigiaAlta) {
+    // Registro abierto (assets/registro-abierto.js): el profesional crea su cuenta solo.
+    return SizigiaAlta.profesional(app, { sb, email: data.session.user.email, onDone: () => location.reload() });
+  }
   if (ce || !claimed) {
     app.innerHTML = '<div class="login"><h1>Sin acceso</h1><p class="note">Este correo (' + esc(data.session.user.email) + ') no está registrado como profesional. Pide a la persona o a la organización que te invitó que te dé de alta.</p><button class="btn" onclick="sb.auth.signOut().then(()=>location.reload())">Salir</button></div>';
     return;
