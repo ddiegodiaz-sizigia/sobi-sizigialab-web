@@ -183,7 +183,7 @@
       : '<button class="v2-cta" onclick="SizigiaDiario.open()">Registrar mi ' + what + '<small>Menos de 30 segundos</small></button>';
     h += tiles();
     h += '<button class="v2-link" onclick="SizigiaHoy.go(\'historia\',\'tendencias\')">Ver mis tendencias →</button>';
-    var next = upcoming({ unread: unread(), meals: root.SizigiaNutricion ? root.SizigiaNutricion.todaySummary() : null, profileMissing: !!(state.profile && !state.profile.sex) });
+    var next = upcoming({ unread: unread(), meals: root.SizigiaNutricion ? root.SizigiaNutricion.todaySummary() : null, profileMissing: root.SizigiaPerfil ? root.SizigiaPerfil.missing() : !!(state.profile && !state.profile.sex) });
     if (next.length) h += '<h3 class="v2-h3">Lo que viene</h3><div class="v2-next">' + next.map(function (x) {
       return '<button type="button" onclick="SizigiaHoy.go(\'' + x.space + '\',\'' + x.sub + '\')"><span>' + E(x.text) + '</span><span aria-hidden="true">›</span></button>';
     }).join('') + '</div>';
@@ -209,7 +209,7 @@
     if (sub === 'lesiones') return root.SizigiaLesiones.tab();
     if (sub === 'nutricion') return root.SizigiaNutricion.tab();
     if (sub === 'equipo') return root.SizigiaEquipo.tab();
-    if (sub === 'perfil') return root.SizigiaPersona.profileCard() + (root.SizigiaRegistro ? root.SizigiaRegistro.configCard() : '') +
+    if (sub === 'perfil') return root.SizigiaPersona.profileCard('perfil') + (root.SizigiaRegistro ? root.SizigiaRegistro.configCard() : '') +
       '<div class="card"><h3>Sesión</h3><div class="card-sub">' + E(currentUser ? currentUser.email : (state.patient.name || '')) + '</div><button class="btn small" onclick="handleLogout()">Salir</button> <button class="btn small" onclick="SizigiaHoy.classic()">Volver a la versión anterior</button></div>';
     if (sub === 'recursos') return renderRecursos();
     if (sub === 'data') return renderData();

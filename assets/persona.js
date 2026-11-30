@@ -14,7 +14,7 @@
     pain:    { label: 'Dolor',  get: function (l) { return l.pain_level; } },
     load:    { label: 'Carga',  get: function (l) { return typeof sessionLoad === 'function' ? sessionLoad(l) : null; } }
   };
-  var ui = { metric: 'sleep', topic: 'todos', author: 'todos', adding: false, msg: '', cycleMsg: '', profMsg: '' };
+  var ui = { metric: 'sleep', topic: 'todos', author: 'todos', adding: false, msg: '', cycleMsg: '' };
   var E = function (s) { return escapeHtml(s == null ? '' : String(s)); };
 
   var css = '.tc-tabs{display:flex;gap:6px;margin:8px 0}.tc-tab{border:1px solid var(--line);background:#fff;border-radius:999px;padding:4px 11px;font-size:14px;cursor:pointer;font-family:inherit}.tc-tab.on{background:var(--ink);color:#fff;border-color:var(--ink)}' +
@@ -95,18 +95,8 @@
   }
 
   // ---------- Perfil y ciclo ----------
-  function profileCard() {
-    var p = state.profile;
-    if (p.sex) {
-      if (p.sex !== 'femenino' && !p.tracksCycle) return '<div style="font-size:14px;margin:0 0 16px"><button type="button" class="btn small" onclick="SizigiaPersona.enableCycle()">Activar seguimiento de ciclo</button></div>';
-      return '';
-    }
-    var h = '<div class="card" style="margin-bottom:16px;border-left:3px solid var(--gold);"><h3>Completa tu perfil</h3><div class="card-sub">Tu sexo ajusta las referencias clínicas y activa el seguimiento de ciclo cuando corresponde. Solo lo ve tu equipo autorizado.</div>';
-    h += '<div class="p-row"><select id="pf_sex"><option value="">Selecciona…</option><option value="femenino">Femenino</option><option value="masculino">Masculino</option><option value="no_indica">Prefiero no indicar</option></select>';
-    h += '<label style="font-size:14.5px"><input type="checkbox" id="pf_cycle"> Quiero llevar seguimiento de ciclo</label><button class="btn small primary" onclick="SizigiaPersona.saveProfile()">Guardar</button></div>';
-    if (ui.profMsg) h += '<div class="daycard-msg" style="color:#b91c1c">' + E(ui.profMsg) + '</div>';
-    return h + '</div>';
-  }
+  // El perfil (año, sexo, país, objetivo, actividad) vive en assets/perfil.js. mode: 'resumen' o 'perfil'.
+  function profileCard(mode) { return root.SizigiaPerfil ? root.SizigiaPerfil.card(mode) : ''; }
   function periodStarts() {
     var days = Object.keys(state.cycleLogs).filter(function (d) { return state.cycleLogs[d].bleeding; }).sort(), out = [];
     days.forEach(function (d) { var prev = addDaysISO(d, -1); if (!(state.cycleLogs[prev] && state.cycleLogs[prev].bleeding)) out.push(d); });
@@ -151,17 +141,6 @@
 
   // ---------- Acciones ----------
   function done() { saveState(); render(); }
-  async function saveProfile() {
-    var sex = document.getElementById('pf_sex').value, cyc = document.getElementById('pf_cycle').checked;
-    if (!sex) { ui.profMsg = 'Selecciona una opción (puede ser "Prefiero no indicar").'; return render(); }
-    ui.profMsg = '';
-    if (!isDemoMode && currentPatientId) {
-      var r = await supabaseClient.rpc('set_my_profile', { p_sex: sex, p_tracks_cycle: cyc });
-      if (r.error) { ui.profMsg = 'No se pudo guardar. Reintenta en un momento.'; return render(); }
-    }
-    state.profile = { sex: sex, tracksCycle: cyc || sex === 'femenino' };
-    done();
-  }
   async function enableCycle() {
     if (!isDemoMode && currentPatientId) { var r = await supabaseClient.rpc('set_my_profile', { p_sex: state.profile.sex, p_tracks_cycle: true }); if (r.error) return; }
     state.profile.tracksCycle = true; done();
@@ -209,7 +188,7 @@
     setTopic: function (f) { ui.topic = f; render(); },
     setAuthor: function (f) { ui.author = f; render(); },
     setAdding: function (on) { ui.adding = on; ui.msg = ''; render(); },
-    saveProfile: saveProfile, enableCycle: enableCycle, saveCycle: saveCycle, saveJournal: saveJournal,
+    enableCycle: enableCycle, saveCycle: saveCycle, saveJournal: saveJournal,
     // Para la pantalla Hoy y el registro diario (assets/hoy.js, assets/registro-diario.js).
     tracksCycle: function () { ensure(); return state.profile.sex === 'femenino' || !!state.profile.tracksCycle; },
     cycleToday: function () { ensure(); return state.cycleLogs[todayISO()] || null; },
@@ -218,7 +197,7 @@
     semaforo: function () { ensure(); return semaforoResult(); },
     trendPoints: trendPoints, mountTrend: mountTrend,
     trendsCard: function () { ensure(); return trendsCard(); },
-    profileCard: function () { ensure(); return profileCard(); },
+    profileCard: function (mode) { ensure(); return profileCard(mode); },
     cycleCard: function () { ensure(); return cycleCard(); }
   };
 })(window);
