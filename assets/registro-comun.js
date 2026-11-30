@@ -10,6 +10,10 @@
   var MODES = { deportivo: 'Deportivo', comun: 'General' };
   var FREQS = { diaria: 'Cada día', semanal: 'Una vez por semana' };
   var MAX_HABITS = 8;
+  // Decisión de Diego (29-11): por ahora no se elige tipo de registro (ni la persona ni el coach). Todos usan el diario
+  // deportivo por defecto; un día sin respuesta queda vacío y eso también es dato. El backend (log_settings,
+  // set_log_settings, wellness_logs) queda intacto: poner true para volver a mostrar la configuración.
+  var SELECTOR = false;
   var SUGGESTED = ['Caminar 30 minutos', 'Verduras en almuerzo y cena', 'Tomar 2 litros de agua', 'Sin pantallas 1 h antes de dormir', 'Movilidad o estiramiento 10 min'];
   var DEFAULTS = { mode: 'deportivo', frequency: 'diaria', habits: [], set_by: 'paciente' };
   var TREND_METRICS = {
@@ -214,7 +218,7 @@
           ? '<select class="rc-habit" data-i="' + i + '">' + [0, 1, 2, 3, 4, 5, 6, 7].map(function (n) { return '<option value="' + n + '"' + (n === cur ? ' selected' : '') + '>' + n + (n === 1 ? ' día' : ' días') + '</option>'; }).join('') + '</select>'
           : '<input type="checkbox" class="rc-habit" data-i="' + i + '"' + (cur ? ' checked' : '') + '>') + '</label>';
       });
-    } else h += '<div class="tc-note">Sin hábitos definidos. Agrégalos en "Configurar mi registro" (tú o tu coach).</div>';
+    } else if (SELECTOR) h += '<div class="tc-note">Sin hábitos definidos. Agrégalos en "Configurar mi registro" (tú o tu coach).</div>';
     h += '<textarea class="checkin-note" id="rc_notes" placeholder="Algo que tu equipo deba saber (opcional)">' + E(v('notes', '')) + '</textarea>';
     if (ui.msg) h += '<div class="rc-err">' + E(ui.msg) + '</div>';
     h += '<div class="ring-detail-actions"><button class="btn small primary"' + (ui.saving ? ' disabled' : '') + ' onclick="SizigiaRegistro.save()">' + (ex ? 'Guardar cambios' : 'Guardar registro') + '</button></div>';
@@ -223,14 +227,16 @@
 
   function whoSet(s) { return s.set_by === 'profesional' ? ' · definido por tu coach o profesional' : s.set_by === 'admin' ? ' · definido por la administración' : ''; }
   function configHTML(s) {
-    var h = '<div class="rc-line" style="margin-top:12px">Tu registro: <b>' + E(MODES[s.mode].toLowerCase() + ', ' + FREQS[s.frequency].toLowerCase()) + '</b>' + E(whoSet(s)) +
+    if (!SELECTOR) return '';
+    var h = '<div class="rc-line" style="margin-top:12px">Tu registro actual: <b>' + E(MODES[s.mode].toLowerCase() + ', ' + FREQS[s.frequency].toLowerCase()) + '</b>' + E(whoSet(s)) +
       (ui.cfg ? '' : ' <button class="btn small" onclick="SizigiaRegistro.openConfig(true)">Configurar mi registro</button>') + '</div>';
     if (!ui.cfg) return h;
     var c = ui.cfg;
-    h += '<div class="rc-box"><h4 style="margin:0 0 6px">Configurar mi registro</h4>';
+    h += '<div class="rc-box"><h4 style="margin:0 0 6px">Configurar mi registro</h4>' +
+      '<div class="tc-note" style="margin-bottom:8px">Define qué te pregunta tu registro diario. Según lo que elijas cambian las preguntas, cómo se calcula tu semáforo y lo que ve tu equipo. Si cambias, lo que ya registraste se conserva; desde ese día el semáforo y las tendencias usan el registro nuevo.</div>';
     if (s.set_by === 'profesional') h += '<div class="tc-note" style="margin-bottom:6px">Tu coach o profesional dejó esta configuración. Puedes cambiarla; el cambio queda en tu hoja de vida.</div>';
-    h += '<label class="rc-opt"><input type="radio" name="rc_mode" value="deportivo"' + (c.mode === 'deportivo' ? ' checked' : '') + ' onchange="SizigiaRegistro.setCfg(\'mode\',this.value)"><span><b>Deportivo, cada día</b><small>Sueño, fatiga, ánimo, dolor y, si entrenaste, esfuerzo y minutos de la sesión. Para quien entrena con carga.</small></span></label>';
-    h += '<label class="rc-opt"><input type="radio" name="rc_mode" value="comun"' + (c.mode === 'comun' ? ' checked' : '') + ' onchange="SizigiaRegistro.setCfg(\'mode\',this.value)"><span><b>General</b><small>Energía, sueño, estrés y tus hábitos. Sin datos de entrenamiento.</small></span></label>';
+    h += '<label class="rc-opt"><input type="radio" name="rc_mode" value="deportivo"' + (c.mode === 'deportivo' ? ' checked' : '') + ' onchange="SizigiaRegistro.setCfg(\'mode\',this.value)"><span><b>Deportivo · cada día</b><small>Para quien entrena de forma regular (gimnasio, deporte, competencia). Cada día respondes sueño, fatiga, ánimo y dolor; si entrenaste, qué tan exigente fue y cuántos minutos duró. Con eso tu semáforo se pone en amarillo si subes la carga demasiado rápido y en rojo si hay dolor alto o sostenido, para anticipar lesiones.</small></span></label>';
+    h += '<label class="rc-opt"><input type="radio" name="rc_mode" value="comun"' + (c.mode === 'comun' ? ' checked' : '') + ' onchange="SizigiaRegistro.setCfg(\'mode\',this.value)"><span><b>General · cada día o una vez por semana</b><small>Para quien quiere cuidar su energía y sus hábitos sin llevar control de entrenamientos. Respondes energía, sueño, estrés y los hábitos que elijas (hasta 8). Tu semáforo avisa en amarillo si duermes poco, tienes poca energía o mucho estrés; no usa rojo porque no mide dolor ni carga.</small></span></label>';
     if (c.mode === 'comun') {
       h += '<div style="font-size:15px;font-weight:600;margin-top:6px">¿Cada cuánto?</div><div class="p-row">' + Object.keys(FREQS).map(function (k) {
         return '<label style="font-size:15px"><input type="radio" name="rc_freq" value="' + k + '"' + (c.frequency === k ? ' checked' : '') + ' onchange="SizigiaRegistro.setCfg(\'frequency\',this.value)"> ' + FREQS[k] + '</label>';
@@ -248,6 +254,7 @@
   function card(athleteCard) {
     var s = settings();
     if (s.mode === 'comun') return logCard(s);
+    if (!SELECTOR) return typeof athleteCard === 'function' ? athleteCard() : '';
     return (typeof athleteCard === 'function' ? athleteCard() : '') + '<div class="card" style="margin-bottom:16px;">' + configHTML(s) +
       (ui.cfg ? '' : '<div class="tc-note">¿No entrenas con carga? El registro general pide solo energía, sueño, estrés y hábitos, cada día o una vez por semana.</div>') + '</div>';
   }
@@ -322,7 +329,8 @@
     card: card, isComun: isComun, semaforo: semaforo, trendPoints: trendPoints, settings: settings,
     openConfig: openConfig, setCfg: setCfg, addHabit: addHabit, saveConfig: saveConfig, save: save,
     saveRow: saveRow, current: current, logsList: logsList,
-    configCard: function () { var s = settings(); return '<div class="card" style="margin-bottom:16px;"><h3>Tu registro</h3>' + configHTML(s) + '</div>'; },
+    selectorOn: function () { return SELECTOR; },
+    configCard: function () { if (!SELECTOR) return ''; var s = settings(); return '<div class="card" style="margin-bottom:16px;"><h3>Tu registro</h3>' + configHTML(s) + '</div>'; },
     setWeek: function (w) { ui.week = w; ui.msg = ''; render(); }
   });
 })(typeof window !== 'undefined' ? window : globalThis);
