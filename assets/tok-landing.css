@@ -131,3 +131,24 @@
 .tk-home .tk-icon{width:min(280px,60vw);justify-self:center}
 .tk-home .tk-icon img{width:100%;height:auto}
 @media(max-width:860px){.tk-home .wrap{grid-template-columns:1fr}.tk-home .tk-icon{order:-1;width:120px;justify-self:start}}
+
+/* ACCESO RÁPIDO (tok-ingresar.js) */
+.nav-drop{position:relative}
+.nav-drop>button{background:none;border:0;font:inherit;font-size:13.5px;font-weight:600;color:var(--on-dark);cursor:pointer;padding:0}
+.nav-drop>button::after{content:"";display:inline-block;margin-left:6px;border:4px solid transparent;border-top-color:currentColor;vertical-align:-1px}
+.nav-drop-menu{display:none;position:absolute;right:0;top:calc(100% + 14px);min-width:260px;background:#fff;border-radius:12px;box-shadow:0 12px 32px rgba(0,0,0,.22);padding:6px;z-index:50}
+.nav-drop.open .nav-drop-menu{display:block}
+.nav-links .nav-drop-menu a{display:block;padding:12px 14px;border-radius:8px;border:0;color:var(--tk-tinta)}
+.nav-links .nav-drop-menu a:hover{background:var(--tk-crema);color:var(--tk-tinta)}
+.nav-drop-menu b{display:block;font-size:14.5px}
+.nav-drop-menu i{font-style:normal;white-space:nowrap;font-size:11px;font-weight:600;color:var(--tk-bosque);background:#E7EEE2;border-radius:999px;padding:2px 8px;margin-left:6px}
+.nav-drop-menu span{display:block;font-size:12.5px;color:var(--tk-muted);margin-top:2px}
+.tk-have{margin-top:18px;font-size:14.5px;color:var(--tk-muted)}
+.tk-have a{color:var(--tk-bosque);font-weight:700}
+@media(max-width:900px){
+  .nav-drop>button{display:none}
+  .nav-drop-menu{display:block;position:static;background:none;box-shadow:none;padding:0;min-width:0}
+  .nav-links .nav-drop-menu a{border-radius:0;border-bottom:1px solid var(--line-dark);padding:13px 0;color:var(--on-dark)}
+  .nav-links .nav-drop-menu a:hover{background:none;color:var(--on-dark)}
+  .nav-drop-menu span{color:var(--on-dark-dim)}
+}

@@ -28,7 +28,13 @@
       <a href="#para-quien">Para quién</a>
       <a href="#datos">Tus datos</a>
       <a href="index.html">Sizigia Lab</a>
-      <a href="#ingresar">Ingresar</a>
+      <div class="nav-drop" data-ingresar>
+        <button type="button" aria-expanded="false" aria-haspopup="true">Ingresar</button>
+        <div class="nav-drop-menu">
+          <a href="rueda_final.html"><b>Mi bitácora</b><span>Personas y atletas</span></a>
+          <a href="equipo.html"><b>Panel del equipo</b><span>Profesionales</span></a>
+        </div>
+      </div>
       <a class="nav-cta" href="#ingresar">Crear cuenta</a>
     </nav>
   </div>
@@ -48,6 +54,7 @@
         <a class="tk-btn primary" href="#ingresar">Crear mi cuenta</a>
         <a class="tk-btn line" href="#acceso">Para organizaciones</a>
       </div>
+      <p class="tk-have">¿Ya tienes cuenta? Entra directo: <a href="rueda_final.html">Mi bitácora</a> · <a href="equipo.html">Panel del equipo</a></p>
       <div class="tk-badge"><b>#1</b> Demo Day · Hub de Innovación Team Chile</div>
     </div>
 
@@ -172,7 +179,7 @@
 <section class="tk-section tk-dark" id="ingresar">
   <div class="wrap">
     <div class="tk-head reveal">
-      <div class="eyebrow">Crear cuenta o ingresar</div>
+      <div class="eyebrow">Crear cuenta</div>
       <h2>Empieza hoy, en un minuto.</h2>
       <p class="lead">Entra con tu correo: te llega un link y un código, sin contraseña. Si es tu primera vez, creas tu cuenta ahí mismo.</p>
     </div>
@@ -240,5 +247,6 @@
 </footer>
 
 <script src="assets/site.js"></script>
+<script src="assets/tok-ingresar.js"></script>
 </body>
 </html>
