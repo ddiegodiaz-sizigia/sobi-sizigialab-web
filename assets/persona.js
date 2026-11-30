@@ -65,7 +65,7 @@
     var col = { verde: '#55704F', amarillo: '#B8862B', rojo: '#A13D2D', gris: '#8a8578' }[r.level];
     var nm = { verde: 'Verde', amarillo: 'Amarillo', rojo: 'Rojo', gris: 'Gris' }[r.level];
     var h = '<div class="card" style="margin-bottom:16px;"><div class="p-sem"><span class="p-dot" style="background:' + col + '"></span><div style="flex:1">';
-    h += '<h3 style="margin:0">Tu semáforo de hoy: ' + nm + '</h3><div class="card-sub" style="margin:2px 0 0">' + E({rojo:'Conviene revisar tu carga con tu médico antes de entrenar fuerte',amarillo:'Precaución: conversa con tu equipo si se mantiene',verde:'Sin alertas en lo que registraste',gris:'Sin datos recientes: completa tu registro para actualizarlo'}[r.level]) + '</div>';
+    h += '<h3 style="margin:0">Tu semáforo de hoy: ' + nm + '</h3><div class="card-sub" style="margin:2px 0 0">' + E({rojo:r.world === 'general' ? 'Conviene conversarlo con tu médico antes de exigirte físicamente' : 'Conviene revisar tu carga con tu médico antes de entrenar fuerte',amarillo:'Precaución: conversa con tu equipo si se mantiene',verde:'Sin alertas en lo que registraste',gris:'Sin datos recientes: completa tu registro para actualizarlo'}[r.level]) + '</div>';
     r.reasons.forEach(function (x) { h += '<div style="font-size:15px;margin:4px 0">' + E(x.text) + '</div>'; });
     h += semChecksHTML(r.checks || [], r.why || '', escapeHtml);
     h += '<div class="tc-note">Señal informativa calculada con lo que registras. No es un diagnóstico ni una recomendación médica automática.</div></div></div></div>';

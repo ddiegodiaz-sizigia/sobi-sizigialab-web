@@ -52,7 +52,7 @@
     sem = sem || { level: 'gris', reasons: [] };
     var reasons = sem.reasons || [], first = reasons[0] && reasons[0].text, more = reasons.length - 1;
     var extra = more > 0 ? ' Y ' + more + (more === 1 ? ' señal más.' : ' señales más.') : '';
-    if (sem.level === 'rojo') return { tone: 'rojo', word: 'Atención', title: first || 'Hay una señal para revisar', text: 'Conviene revisar tu carga con tu equipo antes de entrenar fuerte.' + extra };
+    if (sem.level === 'rojo') return { tone: 'rojo', word: 'Atención', title: first || 'Hay una señal para revisar', text: (sem.world === 'general' ? 'Conviene conversarlo con tu equipo antes de exigirte físicamente.' : 'Conviene revisar tu carga con tu equipo antes de entrenar fuerte.') + extra };
     if (sem.level === 'amarillo') return { tone: 'amarillo', word: 'Precaución', title: first || 'Hay algo que mirar', text: 'Si se mantiene, conversa con tu equipo.' + extra };
     if (sem.level === 'verde') return { tone: 'verde', word: 'Todo en orden', title: 'Sin alertas en lo que registraste', text: done ? 'Buen trabajo registrando: así tu equipo te acompaña mejor.' : 'Registra hoy para mantener tu lectura al día.' };
     return { tone: 'gris', word: 'Sin lectura', title: done ? 'Aún faltan datos para calcular tu lectura' : 'Aún no registras hoy', text: done ? 'Se completa con unos días más de registro.' : 'Tu lectura se actualiza en cuanto registras.' };
