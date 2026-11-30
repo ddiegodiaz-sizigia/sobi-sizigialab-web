@@ -18,7 +18,7 @@ assert.deepEqual(m.items.map(i => i.key), ['profesional', 'persona']);
 assert.equal(m.items[0].recent, true); assert.equal(m.items[1].recent, false);
 assert.equal(m.button, 'Ingresar');
 // Con sesión y última conocida: el botón lo dice
-assert.equal(T.menu('persona', true).button, 'Ir a mi bitácora');
+assert.equal(T.menu('persona', true).button, 'Ir a mi perfil');
 assert.equal(T.menu('profesional', true).button, 'Ir a mi panel');
 // Sesión sin última conocida o valor basura: no adivina
 assert.equal(T.menu(null, true).button, 'Ingresar');

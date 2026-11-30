@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Tok · Mi bitácora</title>
+<title>Tok · Mi perfil</title>
 <link rel="icon" type="image/svg+xml" href="assets/tok/tok-favicon.svg">
 <meta name="theme-color" content="#2F4A2C">
 <style>
@@ -422,7 +422,7 @@ function renderNotActivated(email) {
   /* Registro abierto (assets/registro-abierto.js): la persona crea su bitácora sola. */
   if (window.SizigiaAlta && currentUser) {
     return SizigiaAlta.persona(document.getElementById('app'), { sb: supabaseClient, email: email, onDone: function () {
-      loadStateForUser(currentUser).then(function (ok) { if (ok) render(); else renderAuthScreen('No pudimos abrir tu bitácora. Vuelve a entrar.', true); });
+      loadStateForUser(currentUser).then(function (ok) { if (ok) render(); else renderAuthScreen('No pudimos abrir tu perfil. Vuelve a entrar.', true); });
     } });
   }
   document.getElementById('app').innerHTML = `
@@ -1112,7 +1112,7 @@ function render() {
   if (window.SizigiaHoy && SizigiaHoy.active()) return SizigiaHoy.render(app); /* versión nueva, ?v=2 (assets/hoy.js) */
   if (!TABS.some(t => t.id === state.ui.tab)) state.ui.tab = 'resumen';
   const daysIn = daysBetween(state.patient.startDate, todayISO());
-  const dayLabel = daysIn >= 0 ? ('Día ' + (daysIn+1) + ' en tu bitácora') : 'Tu bitácora aún no inicia';
+  const dayLabel = daysIn >= 0 ? ('Día ' + (daysIn+1) + ' en Tok') : 'Tu cuenta aún no inicia';
 
   let html = '';
   if (isDemoMode) {
@@ -1121,7 +1121,7 @@ function render() {
   html += '<div class="head-top">';
   html += '  <div class="brand-row">';
   html += '    <img class="tok-mark" src="assets/tok/tok-icon.svg" alt="Tok">';
-  html += '    <div class="brand-title"><h1>Mi bitácora</h1><div class="sub"><span class="tok-word">Tok</span> · Tu equipo y tu rendimiento, conectados</div></div>';
+  html += '    <div class="brand-title"><h1>Mi perfil</h1><div class="sub"><span class="tok-word">Tok</span> · Tu equipo y tu rendimiento, conectados</div></div>';
   html += '  </div>';
   html += '  <div class="patient-chip"><b>' + escapeHtml(state.patient.name || (currentUser ? currentUser.email : '')) + '</b><span class="dim">· ' + dayLabel + '</span> <button class="btn small" onclick="handleLogout()" style="margin-left:8px;">Salir</button></div>';
   html += '</div>';
@@ -1164,8 +1164,8 @@ function renderResumen() {
   const daysIn = daysBetween(startIso, todayIso);
   const firstName = (state.patient.name || '').trim().split(' ')[0] || '';
   const dayLabel = daysIn >= 0
-    ? ('Día ' + (daysIn + 1) + ' en tu bitácora')
-    : 'Tu bitácora aún no inicia';
+    ? ('Día ' + (daysIn + 1) + ' en Tok')
+    : 'Tu cuenta aún no inicia';
 
   let html = '<div class="resumen-col">';
 
@@ -2272,7 +2272,7 @@ function renderHistorial() {
   html += '</div>';
   html += '</div>';
   if (filtered.length === 0) {
-    html += '<div class="no-data-msg">Sin check-ins en este rango. Prueba con "Todo" o registra tu check-in de hoy en Mi Bitácora.</div>';
+    html += '<div class="no-data-msg">Sin check-ins en este rango. Prueba con "Todo" o registra tu check-in de hoy en Mi perfil.</div>';
   } else {
     html += '<div class="chart-svg-wrap">' + buildHistorialSVG(filtered) + '</div>';
   }

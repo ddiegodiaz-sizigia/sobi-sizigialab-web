@@ -14,7 +14,7 @@ Producto: bitácora (hoja de vida) de cada persona, con su equipo (coach, nutric
 4. Datos de salud: ciclo y salud mental nunca los lee un admin por RLS directo; solo la persona o un profesional con permiso por función que registre el acceso.
 5. Semáforo: informativo, reglas visibles (`assets/semaforo.js`), umbrales validados por Manuel. Nunca un veredicto clínico.
 6. Copy público: no usar la palabra "SOBI"; usar Sizigia Lab o Medicina Humana.
-   El espacio de la persona se llama "Mi bitácora" (no "Mi perfil"; decisión de Diego 29-11). "Perfil" queda solo para los datos personales dentro de la app (`assets/perfil.js`).
+   El espacio de la persona se llama "Mi perfil". "Mi bitácora" NO se usa más en nada que vea la persona o el público (menús, botones, títulos, pie de página; decisión de Diego 29-11). Los nombres internos (`create_my_bitacora`, scope `bitacora`, `journal_entries`) quedan igual.
 7. Rama por tema (`feat/...`) y PR a `main`. Cloudflare despliega al hacer push a `main`. No pushear a `main` directo.
 
 ## Estado actual (2026-10-20)
@@ -109,7 +109,7 @@ Organizaciones (rama `feat/organizaciones`; migración `20261101_organizaciones.
 - Las organizaciones nuevas parten sin plantillas.
 
 Registro abierto (rama `feat/registro-abierto`; migración `20261130_registro_abierto.sql` probada en transacción el 29-11; aplicarla antes del merge):
-- `assets/registro-abierto.js` + `tests/registro-abierto.test.mjs`: quien entra con su correo y no tiene ficha ve "Crea tu bitácora" (`rueda_final.html`, hook en `renderNotActivated`) o "Crea tu cuenta profesional" (`equipo.html`, si `claim_professional` da false). Nombre (sugerido desde el correo), rol para el profesional y aceptación (`TERMS_VERSION` = `registro-v0-borrador`, va a revisión legal).
+- `assets/registro-abierto.js` + `tests/registro-abierto.test.mjs`: quien entra con su correo y no tiene ficha ve "Crea tu perfil" (`rueda_final.html`, hook en `renderNotActivated`) o "Crea tu cuenta profesional" (`equipo.html`, si `claim_professional` da false). Nombre (sugerido desde el correo), rol para el profesional y aceptación (`TERMS_VERSION` = `registro-v0-borrador`, va a revisión legal).
 - `create_my_bitacora(nombre, acepta, versión)`: si existe una fila con su correo sin reclamar (alta de una organización), la reclama y conserva organización y nombre; si no, crea la persona en la organización `tok-abierto` ("Tok · registro abierto"), que no tiene miembros: ningún admin lee esas personas. `register_professional(nombre, rol, acepta, versión)`: igual para profesionales (reclama la invitación si existe). Columnas nuevas `self_registered`, `terms_version`, `terms_accepted_at` en `patients` y `professionals`.
 - Falta: plantillas de correo de Supabase en español con `{{ .Token }}` (la de "Confirm signup" llega en inglés y sin código); que el profesional invite a sus personas (hoy solo la persona invita); límites por plan y cobro.
 
@@ -129,7 +129,7 @@ Cada uno: `assets/<modulo>.js` + migración con RLS + `tests/<modulo>.test.mjs` 
 - Código de la Rueda apagado dentro de `rueda_final.html` (`renderRueda`, `renderProgreso`, `renderHistorial`, `buildDayCard`, pilares) y los campos `programMonths` / `tier_plan` de `patients`: borrar cuando la carcasa nueva reemplace a `rueda_final.html`, si la Rueda no vuelve.
 - Probar en navegador: la demo es `rueda_final.html?demo=1` (sin red, usa semilla). Para probar sin Supabase, stub de `window.supabase.createClient`.
 
-Acceso rápido en `tok.html` (en `main`, entró en el PR #29): menú "Ingresar" con Mi bitácora y Panel del equipo, recuerda la última usada (`localStorage` `tok_last_app`) y muestra "Ir a mi bitácora/mi panel" si hay sesión de Supabase guardada; línea "¿Ya tienes cuenta? Entra directo" bajo el CTA del hero. `assets/tok-ingresar.js` + `tests/tok-ingresar.test.mjs`.
+Acceso rápido en `tok.html` (en `main`, entró en el PR #29): menú "Ingresar" con Mi perfil y Panel del equipo, recuerda la última usada (`localStorage` `tok_last_app`) y muestra "Ir a mi perfil/mi panel" si hay sesión de Supabase guardada; línea "¿Ya tienes cuenta? Entra directo" bajo el CTA del hero. `assets/tok-ingresar.js` + `tests/tok-ingresar.test.mjs`.
 
 ## Bloqueantes antes de vender a terceros
 1. ~~Organizaciones + RLS multi-tenant~~ (hecho, ver "Organizaciones"). Falta el registro de accesos del admin: sigue leyendo por RLS directo, sin `access_log`.
