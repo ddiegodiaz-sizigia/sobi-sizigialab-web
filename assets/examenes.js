@@ -224,6 +224,7 @@
     '.ex-st{font-size:12.5px;padding:1px 7px;border-radius:999px;white-space:nowrap}.ex-st.en_rango{background:#dcfce7;color:#166534}.ex-st.alto,.ex-st.bajo{background:#fef3c7;color:#92400e}.ex-st.none{background:var(--gray-bg);color:var(--muted)}' +
     '.ex-row{display:grid;grid-template-columns:minmax(150px,2fr) 80px 80px 70px 70px auto;gap:6px;align-items:end;margin-top:6px}.ex-row input,.ex-row select{width:100%;min-width:0}' +
     '@media(max-width:640px){.ex-row{grid-template-columns:1fr 1fr 1fr}.ex-row .ex-wide{grid-column:1/-1}}' +
+    '.ex-edit-view .ex-view iframe{height:45vh}' +
     '.ex-view{margin-top:10px;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:#fff}.ex-view iframe{width:100%;height:70vh;border:0;display:block}.ex-view img{max-width:100%;display:block;margin:0 auto}' +
     '.ex-drop{margin-top:10px;border:2px dashed var(--line);border-radius:12px;padding:18px;text-align:center;font-size:15px;color:var(--muted)}.ex-drop.on{border-color:#55704F;background:#f3f6f1}' +
     '.ex-bulk{display:grid;grid-template-columns:minmax(140px,2fr) 150px minmax(150px,1.3fr) auto;gap:6px;align-items:end;padding:8px 0;border-bottom:1px solid var(--line)}.ex-bulk input,.ex-bulk select{width:100%;min-width:0}.ex-bulk .ex-fn{grid-column:1/-1;font-size:13.5px;color:var(--muted);overflow-wrap:anywhere}' +
@@ -378,7 +379,7 @@
     var rs = resultsOf(d.id).slice().sort(function (a, b) { return (a.position || 0) - (b.position || 0); });
     var h = '<div class="card" style="margin-bottom:12px;"><div class="ex-head"><div><h3 style="margin:0">' + E(d.title) + '</h3>';
     h += '<div class="ex-meta">' + fmtDate(d.doc_date) + (d.issuer ? ' · ' + E(d.issuer) : '') + (d.created_by_kind === 'admin' ? ' · subido por el equipo Sizigia' : '') + '</div></div><span class="p-pill">' + E(CATEGORIES[d.category]) + '</span></div>';
-    if (ui.editing === d.id) return h + (ui.viewing === d.id ? viewer(d) : '') + formHTML() + '</div>';
+    if (ui.editing === d.id) return h + (ui.viewing === d.id ? '<div class="ex-edit-view">' + viewer(d) + '</div>' : '') + formHTML() + '</div>';
     if (d.notes) h += '<div style="font-size:15px;white-space:pre-wrap;line-height:1.5">' + E(d.notes) + '</div>';
     h += resultsTable(rs);
     if (!rs.length && d.category === 'laboratorio') h += '<div class="ex-meta">Sin valores anotados. Usa “Anotar valores” para sumarlo a tus tendencias.</div>';
