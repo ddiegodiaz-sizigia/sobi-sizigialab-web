@@ -126,6 +126,55 @@
     return patientId + '/' + today + '-' + rnd + '.' + (MIME[mime] || 'bin');
   }
 
+  // ---------- Subir varios a la vez (sin resultados; los valores se agregan después a los exámenes que importan) ----------
+  var MAX_BULK = 50;
+  var CAT_SHORT = { laboratorio: 'Laboratorio', imagen: 'Imagen', informe: 'Informe', receta: 'Receta', otro: 'Otro' };
+  // Fecha escrita en el nombre del archivo (2024-03-15, 20240315, 15-03-2024, 15.03.24). '' si no hay, no es válida o es futura.
+  function guessDate(name, today) {
+    var s = String(name || ''), m, y, mo, d;
+    if ((m = s.match(/(?:^|\D)((?:19|20)\d{2})[-_.]?(0[1-9]|1[0-2])[-_.]?(0[1-9]|[12]\d|3[01])(?!\d)/))) { y = m[1]; mo = m[2]; d = m[3]; }
+    else if ((m = s.match(/(?:^|\D)(0?[1-9]|[12]\d|3[01])[-_.](0?[1-9]|1[0-2])[-_.](\d{4}|\d{2})(?!\d)/))) { d = m[1]; mo = m[2]; y = m[3].length === 2 ? '20' + m[3] : m[3]; }
+    else return '';
+    var iso = y + '-' + ('0' + mo).slice(-2) + '-' + ('0' + d).slice(-2), t = new Date(iso + 'T12:00:00Z');
+    if (isNaN(t.getTime()) || t.toISOString().slice(0, 10) !== iso || y < '1990') return '';
+    return today && iso > today ? '' : iso;
+  }
+  // Nombre sugerido desde el archivo: sin extensión ni guiones bajos.
+  function titleFromName(name) {
+    var t = String(name || '').replace(/\.[a-z0-9]{2,5}$/i, '').replace(/[_]+/g, ' ').replace(/\s+/g, ' ').trim();
+    return t.slice(0, 120) || 'Documento';
+  }
+  // items: [{name, doc_date, category, title}]. Mensaje de error o null.
+  function validateBulk(items, today) {
+    if (!items.length) return 'Elige al menos un archivo.';
+    if (items.length > MAX_BULK) return 'Puedes subir hasta ' + MAX_BULK + ' archivos por vez.';
+    for (var k = 0; k < items.length; k++) {
+      var it = items[k], n = '«' + (it.name || 'archivo ' + (k + 1)) + '»';
+      if (blank(it.title)) return 'Ponle nombre a ' + n + '.';
+      if (!CATEGORIES[it.category]) return 'Elige el tipo de ' + n + '.';
+      if (blank(it.doc_date)) return 'Falta la fecha del examen en ' + n + '.';
+      if (today && it.doc_date > today) return 'La fecha de ' + n + ' no puede ser futura.';
+    }
+    return null;
+  }
+  // Una sola entrada en la hoja de vida por subida. Mismo texto que save_documents_bulk() en SQL.
+  function bulkJournal(docs, today) {
+    var counts = Object.keys(CATEGORIES).map(function (c) {
+      var k = docs.filter(function (d) { return d.category === c; }).length;
+      return k ? CAT_SHORT[c] + ' ' + k : '';
+    }).filter(Boolean);
+    var dates = docs.map(function (d) { return d.doc_date; }).sort(), lo = dates[0], hi = dates[dates.length - 1];
+    return { entry_date: today, kind: 'examen', title: 'Documentos subidos: ' + docs.length, scope: 'examenes',
+      body: counts.join(' · ') + '. Del ' + dmy(lo) + (hi !== lo ? ' al ' + dmy(hi) : '') + '.' };
+  }
+  // De los n exámenes de laboratorio más recientes, los que tienen archivo pero ningún valor anotado.
+  function pendingValues(docs, results, n) {
+    var has = {};
+    results.forEach(function (r) { has[r.document_id] = true; });
+    return sortDocs(docs.filter(function (d) { return d.category === 'laboratorio'; })).slice(0, n || 4)
+      .filter(function (d) { return !has[d.id] && (d.storage_path || d.local_url); });
+  }
+
   // Agrupa resultados por marcador: [{marker, name, unit, points:[{date, value, ref_low, ref_high, status, document_id}]}],
   // catálogo primero (en su orden), luego los propios por nombre. Último resultado al final de points.
   function series(results) {
@@ -161,11 +210,12 @@
 
   var core = { CATEGORIES: CATEGORIES, BIOMARKERS: BIOMARKERS, MAX_BYTES: MAX_BYTES, MIME: MIME, num: num, refFor: refFor, status: status, refText: refText,
     validateFile: validateFile, validate: validate, cleanResults: cleanResults, customCode: customCode, journalText: journalText,
-    journalEntry: journalEntry, deleteEntry: deleteEntry, storagePath: storagePath, series: series, changeText: changeText, sortDocs: sortDocs };
+    journalEntry: journalEntry, deleteEntry: deleteEntry, storagePath: storagePath, series: series, changeText: changeText, sortDocs: sortDocs,
+    MAX_BULK: MAX_BULK, guessDate: guessDate, titleFromName: titleFromName, validateBulk: validateBulk, bulkJournal: bulkJournal, pendingValues: pendingValues };
   if (typeof module !== 'undefined' && module.exports) { module.exports = core; return; }
 
   // ---------- Pantalla ----------
-  var ui = { msg: '', formOpen: false, editing: null, draft: null, saving: false, loading: false, fetched: false, viewing: null, urls: {}, open: {} };
+  var ui = { msg: '', bulk: null, formOpen: false, editing: null, draft: null, saving: false, loading: false, fetched: false, viewing: null, urls: {}, open: {} };
   var E = function (s) { return escapeHtml(s == null ? '' : String(s)); };
   var css = '.ex-head{display:flex;justify-content:space-between;gap:8px;align-items:flex-start;flex-wrap:wrap}.ex-meta{font-size:14.5px;color:var(--muted);margin:2px 0 6px;line-height:1.5}' +
     '.ex-actions{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}.ex-err{font-size:14px;color:#b91c1c;margin-top:6px}' +
@@ -175,6 +225,10 @@
     '.ex-row{display:grid;grid-template-columns:minmax(150px,2fr) 80px 80px 70px 70px auto;gap:6px;align-items:end;margin-top:6px}.ex-row input,.ex-row select{width:100%;min-width:0}' +
     '@media(max-width:640px){.ex-row{grid-template-columns:1fr 1fr 1fr}.ex-row .ex-wide{grid-column:1/-1}}' +
     '.ex-view{margin-top:10px;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:#fff}.ex-view iframe{width:100%;height:70vh;border:0;display:block}.ex-view img{max-width:100%;display:block;margin:0 auto}' +
+    '.ex-drop{margin-top:10px;border:2px dashed var(--line);border-radius:12px;padding:18px;text-align:center;font-size:15px;color:var(--muted)}.ex-drop.on{border-color:#55704F;background:#f3f6f1}' +
+    '.ex-bulk{display:grid;grid-template-columns:minmax(140px,2fr) 150px minmax(150px,1.3fr) auto;gap:6px;align-items:end;padding:8px 0;border-bottom:1px solid var(--line)}.ex-bulk input,.ex-bulk select{width:100%;min-width:0}.ex-bulk .ex-fn{grid-column:1/-1;font-size:13.5px;color:var(--muted);overflow-wrap:anywhere}' +
+    '@media(max-width:640px){.ex-bulk{grid-template-columns:1fr 1fr}.ex-bulk .ex-t{grid-column:1/-1}}' +
+    '.ex-pend{background:#f3f6f1;border:1px solid #d6e0d2;border-radius:12px;padding:12px 14px;margin-bottom:16px}.ex-pend ul{margin:6px 0 0;padding-left:18px}.ex-pend li{margin:4px 0}' +
     '.ex-mk{border-top:1px solid var(--line);padding:10px 0}.ex-mk:first-of-type{border-top:0}.ex-mk-h{display:flex;justify-content:space-between;gap:8px;align-items:baseline;flex-wrap:wrap;cursor:pointer}';
 
   function sex() { return state.profile && state.profile.sex; }
@@ -266,6 +320,45 @@
     return h + '</div>';
   }
 
+  // ----- Subir varios: el borrador vive en ui.bulk.items y se sincroniza desde el DOM antes de re-dibujar
+  function bulkSync() {
+    var b = ui.bulk; if (!b || !document.getElementById('exb_issuer')) return;
+    b.issuer = g('exb_issuer');
+    b.items.forEach(function (it, k) { it.title = g('exb_t' + k); it.doc_date = g('exb_d' + k); it.category = g('exb_c' + k); });
+  }
+  function bulkHTML() {
+    var b = ui.bulk, busy = !!b.progress;
+    var h = '<div class="ex-form" style="margin-top:10px">';
+    h += '<div class="ex-drop" id="ex_drop" ondragover="event.preventDefault();this.classList.add(\'on\')" ondragleave="this.classList.remove(\'on\')" ondrop="SizigiaExamenes.bulkDrop(event)">Arrastra aquí tus archivos o ' +
+      '<label class="btn small" style="display:inline-block;cursor:pointer">elígelos<input type="file" multiple accept="application/pdf,image/jpeg,image/png,image/webp,image/heic" style="display:none" onchange="SizigiaExamenes.bulkPick(this)"></label>' +
+      '<div style="font-size:13.5px;margin-top:6px">PDF o imagen, máx. 10 MB cada uno, hasta ' + MAX_BULK + ' por vez.</div></div>';
+    if (b.rejected.length) h += '<div class="ex-err">No se agregaron: ' + b.rejected.map(function (r) { return E(r.name) + ' (' + E(r.why) + ')'; }).join('; ') + '</div>';
+    if (b.items.length) {
+      h += '<div class="ex-meta" style="margin-top:10px">Revisa la <b>fecha del examen</b> de cada archivo (no la de descarga). Si venía en el nombre, la completamos.</div>';
+      h += '<div class="p-row"><label style="min-width:220px">Laboratorio o emisor (para todos, opcional)<input type="text" id="exb_issuer" value="' + E(b.issuer) + '"></label></div>';
+      b.items.forEach(function (it, k) {
+        h += '<div class="ex-bulk"><div class="ex-fn">' + E(it.name) + '</div>';
+        h += '<label class="ex-t">Nombre<input type="text" id="exb_t' + k + '" value="' + E(it.title) + '"></label>';
+        h += '<label>Fecha del examen<input type="date" id="exb_d' + k + '" value="' + E(it.doc_date) + '" max="' + todayISO() + '"></label>';
+        h += '<label>Tipo<select id="exb_c' + k + '">' + Object.keys(CATEGORIES).map(function (c) { return opt(c, CATEGORIES[c], it.category === c); }).join('') + '</select></label>';
+        h += '<button type="button" class="btn small" title="Quitar"' + (busy ? ' disabled' : '') + ' onclick="SizigiaExamenes.bulkRemove(' + k + ')">✕</button></div>';
+      });
+    }
+    h += '<div class="ex-actions"><button class="btn small primary"' + (busy || !b.items.length ? ' disabled' : '') + ' onclick="SizigiaExamenes.bulkSave()">' +
+      (busy ? 'Subiendo ' + b.progress + ' de ' + b.items.length + '…' : 'Guardar ' + b.items.length + (b.items.length === 1 ? ' documento' : ' documentos')) + '</button>' +
+      '<button class="btn small"' + (busy ? ' disabled' : '') + ' onclick="SizigiaExamenes.bulkClose()">Cancelar</button></div>';
+    if (ui.msg) h += '<div class="ex-err">' + E(ui.msg) + '</div>';
+    return h + '</div>';
+  }
+  function pendingCard() {
+    var p = pendingValues(state.documents, state.biomarkers, 4);
+    if (!p.length) return '';
+    var h = '<div class="ex-pend"><b>Para ver tus tendencias, anota los valores de tus exámenes más recientes.</b>' +
+      '<div class="ex-meta" style="margin:2px 0 0">No hace falta cargar todo tu historial: con los últimos 3 o 4 ya se ve cómo vas. Los demás quedan guardados en tu hoja de vida.</div><ul>';
+    p.forEach(function (d) { h += '<li>' + E(d.title) + ' · ' + fmtDate(d.doc_date) + ' <button class="btn small" onclick="SizigiaExamenes.edit(\'' + E(d.id) + '\')">Anotar valores</button></li>'; });
+    return h + '</ul></div>';
+  }
+
   function stPill(s) { return s ? '<span class="ex-st ' + s + '">' + (s === 'en_rango' ? 'En rango' : s === 'alto' ? 'Sobre el rango' : 'Bajo el rango') + '</span>' : '<span class="ex-st none">Sin rango</span>'; }
   var fmtNum = dec;
   function resultsTable(rs) {
@@ -288,10 +381,11 @@
     if (ui.editing === d.id) return h + formHTML() + '</div>';
     if (d.notes) h += '<div style="font-size:15px;white-space:pre-wrap;line-height:1.5">' + E(d.notes) + '</div>';
     h += resultsTable(rs);
+    if (!rs.length && d.category === 'laboratorio') h += '<div class="ex-meta">Sin valores anotados. Usa “Anotar valores” para sumarlo a tus tendencias.</div>';
     if (ui.viewing === d.id) h += viewer(d);
     h += '<div class="ex-actions">';
     if (d.storage_path || d.local_url) h += '<button class="btn small" onclick="SizigiaExamenes.view(\'' + E(d.id) + '\')">' + (ui.viewing === d.id ? 'Ocultar archivo' : 'Ver archivo') + '</button>';
-    h += '<button class="btn small" onclick="SizigiaExamenes.edit(\'' + E(d.id) + '\')">Editar</button>';
+    h += '<button class="btn small" onclick="SizigiaExamenes.edit(\'' + E(d.id) + '\')">' + (!rs.length && d.category === 'laboratorio' ? 'Anotar valores' : 'Editar') + '</button>';
     h += '<button class="btn small" onclick="SizigiaExamenes.remove(\'' + E(d.id) + '\')">Eliminar</button></div>';
     if (ui.msgFor === d.id && ui.msg) h += '<div class="ex-err">' + E(ui.msg) + '</div>';
     return h + '</div>';
@@ -323,19 +417,77 @@
     var docs = sortDocs(state.documents);
     var h = '<div class="card" style="margin-bottom:16px;"><h3>Exámenes y documentos</h3><div class="card-sub">Guarda tus exámenes, imágenes e informes en un solo lugar y anota sus resultados para ver cómo cambian. Cada documento queda en tu hoja de vida. Tu equipo lo ve solo si autorizas el permiso de exámenes.</div>';
     h += '<div class="tc-note">Registro informativo. No reemplaza la interpretación de tu médico.</div>';
-    if (ui.formOpen && !ui.editing) h += formHTML();
-    else if (!ui.editing) h += '<div style="margin-top:10px"><button class="btn small primary" onclick="SizigiaExamenes.openForm()">Subir documento</button></div>';
-    if (!ui.formOpen && !ui.editing && ui.msg && !ui.msgFor) h += '<div class="ex-err">' + E(ui.msg) + '</div>';
+    if (ui.bulk) h += bulkHTML();
+    else if (ui.formOpen && !ui.editing) h += formHTML();
+    else if (!ui.editing) h += '<div class="ex-actions" style="margin-top:10px"><button class="btn small primary" onclick="SizigiaExamenes.openForm()">Subir un documento</button>' +
+      '<button class="btn small" onclick="SizigiaExamenes.bulkOpen()">Subir varios a la vez</button></div>';
+    if (!ui.bulk && !ui.formOpen && !ui.editing && ui.msg && !ui.msgFor) h += '<div class="ex-err">' + E(ui.msg) + '</div>';
     h += '</div>';
     if (ui.loading && !docs.length) return h + '<div class="tc-empty">Cargando documentos…</div>';
+    if (!ui.bulk && !ui.editing) h += pendingCard();
     h += markersCard();
     if (!docs.length) return h + '<div class="tc-empty">Todavía no tienes documentos.</div>';
     return h + '<h3 style="margin:6px 0 10px">Documentos (' + docs.length + ')</h3>' + docs.map(docCard).join('');
   }
 
   // ---------- Acciones ----------
-  function openForm() { ui.formOpen = true; ui.editing = null; ui.file = null; ui.draft = newDraft(null); ui.msg = ''; ui.msgFor = null; render(); }
-  function edit(id) { ui.formOpen = true; ui.editing = id; ui.file = null; ui.draft = newDraft(find(id)); ui.msg = ''; ui.msgFor = null; ui.viewing = null; render(); }
+  function bulkOpen() { ui.bulk = { items: [], rejected: [], issuer: '', progress: 0 }; ui.formOpen = false; ui.editing = null; ui.msg = ''; ui.msgFor = null; render(); }
+  function bulkClose() { if (ui.bulk && ui.bulk.progress) return; ui.bulk = null; ui.msg = ''; render(); }
+  function bulkAdd(files) {
+    bulkSync();
+    var b = ui.bulk, t = todayISO(); b.rejected = [];
+    Array.prototype.forEach.call(files || [], function (f) {
+      var why = validateFile(f);
+      if (!why && b.items.some(function (x) { return x.name === f.name && x.file.size === f.size; })) why = 'ya está en la lista';
+      if (!why && b.items.length >= MAX_BULK) why = 'máximo ' + MAX_BULK + ' por vez';
+      if (why) b.rejected.push({ name: f.name, why: why.replace(/\.$/, '') });
+      else b.items.push({ file: f, name: f.name, title: titleFromName(f.name), doc_date: guessDate(f.name, t), category: 'laboratorio' });
+    });
+    ui.msg = ''; render();
+  }
+  function bulkPick(el) { bulkAdd(el && el.files); }
+  function bulkDrop(ev) { ev.preventDefault(); bulkAdd(ev.dataTransfer && ev.dataTransfer.files); }
+  function bulkRemove(k) { bulkSync(); ui.bulk.items.splice(k, 1); render(); }
+  async function bulkSave() {
+    var b = ui.bulk; if (!b || b.progress) return;
+    bulkSync();
+    var err = validateBulk(b.items, todayISO());
+    if (err) { ui.msg = err; return render(); }
+    ui.msg = '';
+    var docs = b.items.map(function (it) { return { doc_date: it.doc_date, category: it.category, title: it.title.trim(), issuer: blank(b.issuer) ? null : b.issuer.trim() }; });
+    if (isDemoMode || !currentPatientId) {
+      b.items.forEach(function (it, k) {
+        state.documents.unshift(Object.assign({ id: lid(), created_at: new Date().toISOString(), created_by_kind: 'paciente', storage_path: null, notes: null,
+          local_url: URL.createObjectURL(it.file), mime_type: it.file.type, file_name: it.name }, docs[k]));
+      });
+      state.journal.unshift(Object.assign({ id: lid(), author_kind: 'paciente' }, bulkJournal(docs, todayISO())));
+      ui.bulk = null; return done();
+    }
+    var bucket = supabaseClient.storage.from('documentos'), paths = [], next = 0;
+    b.progress = 1; render();
+    async function worker() {
+      while (next < b.items.length) {
+        var k = next++, it = b.items[k], path = storagePath(currentPatientId, it.file.type, todayISO(), Math.random().toString(36).slice(2, 12));
+        var up = await bucket.upload(path, it.file, { contentType: it.file.type, upsert: false });
+        if (up.error) throw new Error(it.name + ': ' + up.error.message);
+        paths[k] = path; b.progress = Math.min(b.items.length, paths.filter(Boolean).length + 1); render();
+      }
+    }
+    try {
+      await Promise.all([worker(), worker(), worker()]);
+      var payload = b.items.map(function (it, k) { return Object.assign({ storage_path: paths[k], file_name: it.name, mime_type: it.file.type, size_bytes: it.file.size }, docs[k]); });
+      var r = await supabaseClient.rpc('save_documents_bulk', { p_patient: currentPatientId, p_docs: payload });
+      if (r.error) throw r.error;
+      ui.bulk = null; ui.fetched = false; await load(); await reloadJournal();
+    } catch (e) {
+      console.warn('save_documents_bulk', e);
+      var up2 = paths.filter(Boolean); if (up2.length) await bucket.remove(up2);
+      b.progress = 0; ui.msg = 'No se pudo guardar. No quedó nada a medias: reintenta en un momento.';
+    }
+    done();
+  }
+  function openForm() { ui.bulk = null; ui.formOpen = true; ui.editing = null; ui.file = null; ui.draft = newDraft(null); ui.msg = ''; ui.msgFor = null; render(); }
+  function edit(id) { ui.bulk = null; ui.formOpen = true; ui.editing = id; ui.file = null; ui.draft = newDraft(find(id)); ui.msg = ''; ui.msgFor = null; ui.viewing = null; render(); }
   function close() { ui.formOpen = false; ui.editing = null; ui.draft = null; ui.file = null; ui.msg = ''; render(); }
   // El archivo se guarda en memoria al elegirlo: el formulario se re-dibuja al agregar filas y el input perdería la selección.
   function pickFile(el) {
@@ -428,6 +580,7 @@
 
   root.SizigiaExamenes = Object.assign({}, core, {
     tab: tab, openForm: openForm, edit: edit, close: close, addRow: addRow, removeRow: removeRow, pickMarker: pickMarker, save: save, remove: remove, view: view, pickFile: pickFile,
+    bulkOpen: bulkOpen, bulkClose: bulkClose, bulkPick: bulkPick, bulkDrop: bulkDrop, bulkRemove: bulkRemove, bulkSave: bulkSave,
     toggle: function (m) { ui.open[m] = !ui.open[m]; render(); }
   });
 })(typeof window !== 'undefined' ? window : globalThis);
