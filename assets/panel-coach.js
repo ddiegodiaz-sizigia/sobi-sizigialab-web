@@ -200,7 +200,7 @@
     // Bandeja de mensajes del equipo (assets/caso.js): personas con mensajes sin leer, sin contenido.
     if (root.SizigiaCaso) h += root.SizigiaCaso.inboxHTML();
     h += '<div class="pc-fil"><input type="search" id="pc_q" placeholder="Buscar por nombre" value="' + E(f.q) + '" oninput="SizigiaCoach.setQ(this.value)">' +
-      '<select onchange="SizigiaCoach.setMode(this.value)">' + [['todos', 'Todos los registros'], ['deportivo', 'Deportivo'], ['comun', 'General']].map(function (o) { return '<option value="' + o[0] + '"' + (f.mode === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select></div>';
+      (R && R.selectorOn && !R.selectorOn() ? '' : '<select onchange="SizigiaCoach.setMode(this.value)">' + [['todos', 'Todos los registros'], ['deportivo', 'Deportivo'], ['comun', 'General']].map(function (o) { return '<option value="' + o[0] + '"' + (f.mode === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select>') + '</div>';
     return h;
   }
 
@@ -227,6 +227,7 @@
   }
 
   function cfgHTML(r) {
+    if (R && R.selectorOn && !R.selectorOn()) return ''; // tipo de registro desactivado por ahora (ver registro-comun.js)
     var h = '<div class="pc-sec"><h4>Registro</h4>';
     if (!ui.cfg || ui.cfg.id !== r.id) {
       return h + '<div class="pc-small">' + E(modeText(r)) + (r.mode === 'comun' ? ' · ' + (r.habits.length ? 'hábitos: ' + E(r.habits.join(', ')) : 'sin hábitos definidos') : ' · sueño, fatiga, ánimo, dolor y carga') +
