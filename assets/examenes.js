@@ -378,7 +378,7 @@
     var rs = resultsOf(d.id).slice().sort(function (a, b) { return (a.position || 0) - (b.position || 0); });
     var h = '<div class="card" style="margin-bottom:12px;"><div class="ex-head"><div><h3 style="margin:0">' + E(d.title) + '</h3>';
     h += '<div class="ex-meta">' + fmtDate(d.doc_date) + (d.issuer ? ' · ' + E(d.issuer) : '') + (d.created_by_kind === 'admin' ? ' · subido por el equipo Sizigia' : '') + '</div></div><span class="p-pill">' + E(CATEGORIES[d.category]) + '</span></div>';
-    if (ui.editing === d.id) return h + formHTML() + '</div>';
+    if (ui.editing === d.id) return h + (ui.viewing === d.id ? viewer(d) : '') + formHTML() + '</div>';
     if (d.notes) h += '<div style="font-size:15px;white-space:pre-wrap;line-height:1.5">' + E(d.notes) + '</div>';
     h += resultsTable(rs);
     if (!rs.length && d.category === 'laboratorio') h += '<div class="ex-meta">Sin valores anotados. Usa “Anotar valores” para sumarlo a tus tendencias.</div>';
@@ -463,18 +463,20 @@
       state.journal.unshift(Object.assign({ id: lid(), author_kind: 'paciente' }, bulkJournal(docs, todayISO())));
       ui.bulk = null; return done();
     }
-    var bucket = supabaseClient.storage.from('documentos'), paths = [], next = 0;
+    // 3 subidas en paralelo. Si una falla, las demás paran y se borra todo lo subido: nada queda a medias.
+    var bucket = supabaseClient.storage.from('documentos'), paths = [], next = 0, failed = null;
     b.progress = 1; render();
     async function worker() {
-      while (next < b.items.length) {
+      while (next < b.items.length && !failed) {
         var k = next++, it = b.items[k], path = storagePath(currentPatientId, it.file.type, todayISO(), Math.random().toString(36).slice(2, 12));
         var up = await bucket.upload(path, it.file, { contentType: it.file.type, upsert: false });
-        if (up.error) throw new Error(it.name + ': ' + up.error.message);
+        if (up.error) { failed = new Error(it.name + ': ' + up.error.message); return; }
         paths[k] = path; b.progress = Math.min(b.items.length, paths.filter(Boolean).length + 1); render();
       }
     }
     try {
       await Promise.all([worker(), worker(), worker()]);
+      if (failed) throw failed;
       var payload = b.items.map(function (it, k) { return Object.assign({ storage_path: paths[k], file_name: it.name, mime_type: it.file.type, size_bytes: it.file.size }, docs[k]); });
       var r = await supabaseClient.rpc('save_documents_bulk', { p_patient: currentPatientId, p_docs: payload });
       if (r.error) throw r.error;
@@ -487,7 +489,13 @@
     done();
   }
   function openForm() { ui.bulk = null; ui.formOpen = true; ui.editing = null; ui.file = null; ui.draft = newDraft(null); ui.msg = ''; ui.msgFor = null; render(); }
-  function edit(id) { ui.bulk = null; ui.formOpen = true; ui.editing = id; ui.file = null; ui.draft = newDraft(find(id)); ui.msg = ''; ui.msgFor = null; ui.viewing = null; render(); }
+  // Al anotar valores se abre el archivo arriba del formulario, para copiarlos sin cambiar de pantalla.
+  function edit(id) {
+    var d = find(id);
+    ui.bulk = null; ui.formOpen = true; ui.editing = id; ui.file = null; ui.draft = newDraft(d); ui.msg = ''; ui.msgFor = null; ui.viewing = null;
+    if (d.storage_path || d.local_url) view(id); else render();
+    setTimeout(function () { var el = document.getElementById('ex_title'); if (el && el.scrollIntoView) el.scrollIntoView({ block: 'center' }); }, 0);
+  }
   function close() { ui.formOpen = false; ui.editing = null; ui.draft = null; ui.file = null; ui.msg = ''; render(); }
   // El archivo se guarda en memoria al elegirlo: el formulario se re-dibuja al agregar filas y el input perdería la selección.
   function pickFile(el) {
