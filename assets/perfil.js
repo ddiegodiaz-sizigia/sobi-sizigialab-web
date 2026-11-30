@@ -1,14 +1,18 @@
-/* Perfil de la persona: año de nacimiento, sexo, país, objetivo principal y actividad física actual. Los cinco son obligatorios.
+/* Perfil de la persona: año de nacimiento, sexo, país, objetivo principal, actividad física actual y cómo entrena. Los seis son obligatorios.
+   "¿Cómo entrenas hoy?" (training) define el mundo del semáforo: 'competitivo' = deportista; 'salud' o 'poco' = público general (world()).
    Tarjeta "Completa tu perfil" (Resumen y Hoy > Mi equipo > Mi registro y perfil). Se conecta desde persona.js (profileCard) y hoy.js (missing).
    Usa los globals de rueda_final.html (state, supabaseClient, currentPatientId, isDemoMode, render, saveState).
    Sexo y ciclo ya venían en state.profile; el resto se lee de patients una vez por sesión.
-   Migración: supabase/migrations/20261201_perfil.sql (set_my_profile_v2). Prueba: tests/perfil.test.mjs. */
+   Migraciones: supabase/migrations/20261201_perfil.sql y 20261203_registro_unico.sql (set_my_profile_v3). Prueba: tests/perfil.test.mjs. */
 (function (root) {
   'use strict';
   var SEXES = [['femenino', 'Femenino'], ['masculino', 'Masculino'], ['no_indica', 'Prefiero no decirlo']];
   var GOALS = [['rendimiento', 'Rendir mejor en mi deporte'], ['bajar_grasa', 'Bajar grasa'], ['ganar_musculo', 'Ganar músculo'],
     ['energia_sueno', 'Más energía y mejor sueño'], ['estres', 'Manejar el estrés'], ['lesion', 'Recuperarme de una lesión'], ['salud_general', 'Cuidar mi salud en general']];
   var ACTIVITY = [['nada', 'No hago actividad física'], ['1_2', '1 a 2 días por semana'], ['3_4', '3 a 4 días por semana'], ['5_mas', '5 o más días por semana']];
+  var TRAINING = [['competitivo', 'Compito o entreno con un plan y un entrenador'], ['salud', 'Entreno por mi cuenta, por salud'], ['poco', 'Entreno poco o nada']];
+  // Mundo del semáforo. Sin dato = deportista, como era antes de la pregunta.
+  function world(training) { return training === 'salud' || training === 'poco' ? 'general' : 'deportista'; }
   // ISO 3166-1 alfa-2 (sin territorios deshabitados). Los nombres salen del navegador en español (Intl.DisplayNames).
   var COUNTRY_CODES = ('AD AE AF AG AI AL AM AO AR AS AT AU AW AX AZ BA BB BD BE BF BG BH BI BJ BL BM BN BO BQ BR BS BT BW BY BZ CA CC CD CF CG CH CI CK CL CM CN CO CR CU CV CW CX CY CZ ' +
     'DE DJ DK DM DO DZ EC EE EG EH ER ES ET FI FJ FK FM FO FR GA GB GD GE GF GG GH GI GL GM GN GP GQ GR GT GU GW GY HK HN HR HT HU ID IE IL IM IN IQ IR IS IT JE JM JO JP ' +
@@ -21,9 +25,10 @@
     'año invalido': 'Elige tu año de nacimiento.',
     'pais invalido': 'Elige el país donde vives.',
     'objetivo invalido': 'Elige tu objetivo principal.',
-    'actividad invalida': 'Elige tu actividad física actual.'
+    'actividad invalida': 'Elige tu actividad física actual.',
+    'entrenamiento invalido': 'Elige cómo entrenas hoy.'
   };
-  var FIELDS = [['birthYear', 'año invalido'], ['sex', 'sexo invalido'], ['country', 'pais invalido'], ['goal', 'objetivo invalido'], ['activity', 'actividad invalida']];
+  var FIELDS = [['birthYear', 'año invalido'], ['sex', 'sexo invalido'], ['country', 'pais invalido'], ['goal', 'objetivo invalido'], ['activity', 'actividad invalida'], ['training', 'entrenamiento invalido']];
 
   function E(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function has(list, v) { return list.some(function (x) { return x[0] === v; }); }
@@ -51,6 +56,7 @@
     if (COUNTRY_CODES.indexOf(p.country) < 0) return ERRORS['pais invalido'];
     if (!has(GOALS, p.goal)) return ERRORS['objetivo invalido'];
     if (!has(ACTIVITY, p.activity)) return ERRORS['actividad invalida'];
+    if (!has(TRAINING, p.training)) return ERRORS['entrenamiento invalido'];
     return '';
   }
   function isComplete(p) { return !!p && validate(p) === ''; }
@@ -78,6 +84,8 @@
     h += '<label>País donde vives<select id="pf_country">' + options(countries(), p.country, 'Selecciona…') + '</select></label>';
     h += '<label>Objetivo principal<select id="pf_goal">' + options(GOALS, p.goal, 'Selecciona…') + '</select></label>';
     h += '<label>Actividad física actual<select id="pf_activity">' + options(ACTIVITY, p.activity, 'Selecciona…') + '</select></label>';
+    h += '<label>¿Cómo entrenas hoy?<select id="pf_training">' + options(TRAINING, p.training, 'Selecciona…') + '</select>' +
+      '<small style="font-size:12.5px">Si compites, tu semáforo también vigila la carga de entrenamiento.</small></label>';
     h += '</div>';
     h += '<div class="p-row"><label style="font-size:14.5px"><input type="checkbox" id="pf_cycle"' + (p.tracksCycle ? ' checked' : '') + '> Quiero llevar seguimiento de ciclo (con Femenino se activa solo)</label></div>';
     h += '<button class="btn small primary" onclick="SizigiaPerfil.save()"' + (o.busy ? ' disabled' : '') + '>' + (o.busy ? 'Guardando…' : 'Guardar') + '</button>';
@@ -88,7 +96,7 @@
   function summary(p) {
     return '<dl class="pf-sum"><dt>Año de nacimiento</dt><dd>' + E(p.birthYear) + '</dd><dt>Sexo</dt><dd>' + E(label(SEXES, p.sex)) + '</dd>' +
       '<dt>País</dt><dd>' + E(countryName(p.country)) + '</dd><dt>Objetivo principal</dt><dd>' + E(label(GOALS, p.goal)) + '</dd>' +
-      '<dt>Actividad física</dt><dd>' + E(label(ACTIVITY, p.activity)) + '</dd></dl>';
+      '<dt>Actividad física</dt><dd>' + E(label(ACTIVITY, p.activity)) + '</dd><dt>Cómo entrenas</dt><dd>' + E(label(TRAINING, p.training)) + '</dd></dl>';
   }
 
   // ---------- Pantalla (usa los globals de rueda_final.html) ----------
@@ -106,17 +114,19 @@
     if (ui.loaded || ui.loading) return;
     var p = prof();
     if (isDemoMode || !currentPatientId) {
-      if (isDemoMode && p.birthYear == null) { p.birthYear = 1990; p.country = 'CL'; p.goal = 'energia_sueno'; p.activity = '3_4'; }
+      if (isDemoMode && p.birthYear == null) { p.birthYear = 1990; p.country = 'CL'; p.goal = 'energia_sueno'; p.activity = '3_4'; p.training = 'competitivo'; }
       ui.loaded = true; return;
     }
     ui.loading = true;
-    supabaseClient.from('patients').select('birth_year,country,goal,activity_level').eq('id', currentPatientId).maybeSingle().then(function (r) {
+    supabaseClient.from('patients').select('birth_year,country,goal,activity_level,training_style').eq('id', currentPatientId).maybeSingle().then(function (r) {
       ui.loading = false; ui.loaded = true;
-      if (!r.error && r.data) { p.birthYear = r.data.birth_year; p.country = r.data.country; p.goal = r.data.goal; p.activity = r.data.activity_level; }
+      if (!r.error && r.data) { p.birthYear = r.data.birth_year; p.country = r.data.country; p.goal = r.data.goal; p.activity = r.data.activity_level; p.training = r.data.training_style; }
       render();
     });
   }
   function missing() { load(); return ui.loaded && !isComplete(prof()); }
+  // Mundo del semáforo de la persona en sesión ('deportista' mientras no responda).
+  function currentWorld() { load(); return world(prof().training); }
 
   // mode 'resumen': solo si falta algo (o el botón de ciclo, como antes). mode 'perfil': siempre (formulario o resumen con Editar).
   function card(mode) {
@@ -131,14 +141,14 @@
         '<button class="btn small" onclick="SizigiaPerfil.edit(true)">Editar</button>' + (cycleBtn ? ' ' + cycleBtn : '') + '</div>';
     }
     var h = '<div class="card" style="margin-bottom:16px;' + (complete ? '' : 'border-left:3px solid var(--gold);') + '"><h3>' + (complete ? 'Editar mi perfil' : 'Completa tu perfil') + '</h3>';
-    h += '<div class="card-sub">Cinco datos, menos de un minuto. Ajustan tus referencias clínicas y lo que te mostramos. Solo lo ve tu equipo autorizado.</div>';
+    h += '<div class="card-sub">Seis datos, menos de un minuto. Ajustan tus referencias clínicas, tu semáforo y lo que te mostramos. Solo lo ve tu equipo autorizado.</div>';
     return h + form(p, { msg: ui.msg, busy: ui.busy, canCancel: complete }) + '</div>';
   }
   function edit(on) { ui.editing = !!on; ui.msg = ''; render(); }
   function read() {
     var v = function (id) { var el = document.getElementById(id); return el ? el.value : ''; };
     var cyc = document.getElementById('pf_cycle');
-    return { birthYear: v('pf_year') ? Number(v('pf_year')) : null, sex: v('pf_sex'), country: v('pf_country'), goal: v('pf_goal'), activity: v('pf_activity'),
+    return { birthYear: v('pf_year') ? Number(v('pf_year')) : null, sex: v('pf_sex'), country: v('pf_country'), goal: v('pf_goal'), activity: v('pf_activity'), training: v('pf_training'),
       tracksCycle: !!(cyc && cyc.checked) };
   }
   async function save() {
@@ -147,20 +157,20 @@
     ui.msg = ''; ui.busy = true; render();
     var tracks = n.tracksCycle || n.sex === 'femenino';
     if (!isDemoMode && currentPatientId) {
-      var r = await supabaseClient.rpc('set_my_profile_v2', { p_sex: n.sex, p_tracks_cycle: tracks, p_birth_year: n.birthYear, p_country: n.country, p_goal: n.goal, p_activity_level: n.activity });
+      var r = await supabaseClient.rpc('set_my_profile_v3', { p_sex: n.sex, p_tracks_cycle: tracks, p_birth_year: n.birthYear, p_country: n.country, p_goal: n.goal, p_activity_level: n.activity, p_training_style: n.training });
       ui.busy = false;
       if (r.error) { ui.msg = friendlyError(r.error.message); return render(); }
     }
     ui.busy = false; ui.editing = false;
     var p = prof();
-    p.sex = n.sex; p.tracksCycle = tracks; p.birthYear = n.birthYear; p.country = n.country; p.goal = n.goal; p.activity = n.activity;
+    p.sex = n.sex; p.tracksCycle = tracks; p.birthYear = n.birthYear; p.country = n.country; p.goal = n.goal; p.activity = n.activity; p.training = n.training;
     saveState(); render();
   }
 
   var api = {
-    SEXES: SEXES, GOALS: GOALS, ACTIVITY: ACTIVITY, COUNTRY_CODES: COUNTRY_CODES, MIN_YEAR: MIN_YEAR,
+    SEXES: SEXES, GOALS: GOALS, ACTIVITY: ACTIVITY, TRAINING: TRAINING, world: world, COUNTRY_CODES: COUNTRY_CODES, MIN_YEAR: MIN_YEAR,
     years: years, countries: countries, countryName: countryName, validate: validate, isComplete: isComplete, friendlyError: friendlyError,
-    form: form, summary: summary, card: card, missing: missing, edit: edit, save: save
+    form: form, summary: summary, card: card, missing: missing, currentWorld: currentWorld, edit: edit, save: save
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.SizigiaPerfil = api;
