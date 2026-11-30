@@ -1,10 +1,10 @@
 // Acceso rápido para quien ya tiene cuenta (tok.html).
-// "Ingresar" en el menú abre dos opciones (Mi bitácora / Panel del equipo) y recuerda la última usada en este navegador.
+// "Ingresar" en el menú abre dos opciones (Mi perfil / Panel del equipo) y recuerda la última usada en este navegador.
 // Si hay sesión de Supabase guardada, el menú lo dice ("Continuar ...") y lleva directo, sin pasar por "Crear cuenta".
 // No lee datos de la sesión: solo si existe la clave en localStorage. Núcleo puro exportado para Node (tests/tok-ingresar.test.mjs).
 (function (root) {
   var APPS = {
-    persona: { href: 'rueda_final.html', label: 'Mi bitácora', short: 'mi bitácora', sub: 'Personas y atletas' },
+    persona: { href: 'rueda_final.html', label: 'Mi perfil', short: 'mi perfil', sub: 'Personas y atletas' },
     profesional: { href: 'equipo.html', label: 'Panel del equipo', short: 'mi panel', sub: 'Profesionales' }
   };
   var KEY = 'tok_last_app';
