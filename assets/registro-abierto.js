@@ -40,10 +40,10 @@
 
   var COPY = {
     persona: {
-      title: 'Crea tu perfil',
+      title: 'Crea tu bitácora',
       lead: 'Es tu primera vez en Tok con <b>{{EMAIL}}</b>. Crea tu cuenta en un paso: registra tu día, sube tus exámenes y suma a tu equipo cuando quieras.',
       accept: 'Acepto que Sizigia Lab guarde mis datos para usar Tok. Mis datos son míos: yo decido qué profesional ve qué, y puedo retirar el acceso o descargarlos cuando quiera.',
-      cta: 'Crear mi perfil'
+      cta: 'Crear mi bitácora'
     },
     profesional: {
       title: 'Crea tu cuenta profesional',

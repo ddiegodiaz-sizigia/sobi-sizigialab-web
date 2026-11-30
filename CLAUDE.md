@@ -14,6 +14,7 @@ Producto: bitácora (hoja de vida) de cada persona, con su equipo (coach, nutric
 4. Datos de salud: ciclo y salud mental nunca los lee un admin por RLS directo; solo la persona o un profesional con permiso por función que registre el acceso.
 5. Semáforo: informativo, reglas visibles (`assets/semaforo.js`), umbrales validados por Manuel. Nunca un veredicto clínico.
 6. Copy público: no usar la palabra "SOBI"; usar Sizigia Lab o Medicina Humana.
+   El espacio de la persona se llama "Mi bitácora" (no "Mi perfil"; decisión de Diego 29-11). "Perfil" queda solo para los datos personales dentro de la app (`assets/perfil.js`).
 7. Rama por tema (`feat/...`) y PR a `main`. Cloudflare despliega al hacer push a `main`. No pushear a `main` directo.
 
 ## Estado actual (2026-10-20)
@@ -127,6 +128,8 @@ Cada uno: `assets/<modulo>.js` + migración con RLS + `tests/<modulo>.test.mjs` 
 ## Deuda a retirar
 - Código de la Rueda apagado dentro de `rueda_final.html` (`renderRueda`, `renderProgreso`, `renderHistorial`, `buildDayCard`, pilares) y los campos `programMonths` / `tier_plan` de `patients`: borrar cuando la carcasa nueva reemplace a `rueda_final.html`, si la Rueda no vuelve.
 - Probar en navegador: la demo es `rueda_final.html?demo=1` (sin red, usa semilla). Para probar sin Supabase, stub de `window.supabase.createClient`.
+
+Acceso rápido en `tok.html` (en `main`, entró en el PR #29): menú "Ingresar" con Mi bitácora y Panel del equipo, recuerda la última usada (`localStorage` `tok_last_app`) y muestra "Ir a mi bitácora/mi panel" si hay sesión de Supabase guardada; línea "¿Ya tienes cuenta? Entra directo" bajo el CTA del hero. `assets/tok-ingresar.js` + `tests/tok-ingresar.test.mjs`.
 
 ## Bloqueantes antes de vender a terceros
 1. ~~Organizaciones + RLS multi-tenant~~ (hecho, ver "Organizaciones"). Falta el registro de accesos del admin: sigue leyendo por RLS directo, sin `access_log`.
