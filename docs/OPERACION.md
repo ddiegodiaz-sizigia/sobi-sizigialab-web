@@ -1,0 +1,17 @@
+# Operación: pruebas, Supabase y git en este PC
+
+Movido desde CLAUDE.md el 01-12-2026. Ese mismo día se confirmó que el PC ya tiene Node (v26) y `gh` (sesión de ddiegodiaz-sizigia). Si se instala la CLI de Supabase, actualizar aquí.
+
+## Pruebas
+Todas las pruebas: `node --test tests/` (22 archivos, todos pasan el 01-12). Una sola: `node tests/<modulo>.test.mjs`. Ojo: `node tests/*.test.mjs` corre solo el primer archivo (los demás quedan como argumentos).
+- `supabase/tests/roles_rls.test.mjs` corre Postgres en memoria y necesita PGlite: `npm i --no-save @electric-sql/pglite` y después `node supabase/tests/roles_rls.test.mjs`. Por eso `node --test` sin carpeta la marca como fallida.
+
+Método anterior, sin Node (por si se corre en otro PC): las pruebas se corren en Edge headless con un perfil aparte (`--user-data-dir`), cargando el módulo con `module={exports:{}}`, un shim de `assert` y uno de `require` (panel-coach usa semaforo y registro-comun). Edge solo entrega `--dump-dom` con `Start-Process -RedirectStandardOutput`. Para ver páginas en el navegador integrado hace falta un servidor local (sin Node: un `HttpListener` de PowerShell). Si se instala Node, basta `node tests/*.test.mjs`. Más rápido: con el servidor local abierto en el navegador integrado, correr todas las pruebas desde la herramienta de JavaScript (XHR síncrono para `require` y `readFileSync`, `new Function` con `module`, quitar las líneas `import` y reemplazar `import.meta.url` por la URL del test).
+- Probar en navegador: la demo es `rueda_final.html?demo=1` (sin red, usa semilla). Para probar sin Supabase, stub de `window.supabase.createClient`.
+
+## Cómo trabajar con git aquí
+Si hay `.git/*.lock` huérfanos, renombrarlos a `.git/stale-*`. Commits con autor Diego Díaz.
+Diego prefiere que Claude haga todo: aplicar la migración en Supabase (SQL Editor en el navegador integrado, con prueba en transacción que se deshace), commit, `git push` y crear el PR con `gh pr create --base main` (ya no por el navegador). El merge a `main` lo aprueba Diego (publica en producción). Después: verificar en `sizigialab.cl/rueda_final.html?demo=1`.
+Las migraciones se aplican a mano en Supabase > SQL Editor (no hay CLI de Supabase).
+SQL Editor: escribir el SQL en una sola línea, sin comentarios y sin barras invertidas (el editor autocompleta al presionar Enter y el teclado simulado altera `\`); verificar el largo leyendo el modelo de Monaco antes de Run.
+Más rápido: cargar el SQL con `monaco.editor.getModels()[0].setValue(...)` desde la herramienta de JavaScript del navegador (Ctrl+V no funciona). Para una migración larga: push de la rama y `fetch('https://raw.githubusercontent.com/ddiegodiaz-sizigia/sobi-sizigialab-web/<commit>/supabase/migrations/<archivo>')` desde la pestaña de Supabase (el repo es público; localhost está bloqueado), comparando el largo con el archivo. Prueba en transacción: un bloque `do` que termina en `raise exception` con los resultados se deshace solo; después, contar que no quedan filas de prueba.
