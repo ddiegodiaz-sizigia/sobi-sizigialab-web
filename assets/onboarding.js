@@ -1,10 +1,14 @@
 /* Onboarding de la puerta 2 ("Empiezo por mi cuenta"), en bienvenida.html.
    Preguntas primero, cuenta al final. Una pregunta por pantalla; lo sensible se puede saltar.
    Las respuestas quedan solo en este navegador (localStorage tok_onb, 7 días) hasta crear la cuenta.
-   PUBLICO = false: fuera de ?demo=1 no se puede crear la cuenta todavía (falta validación de Manuel y del abogado).
+   PUBLICO = true desde el 01-12 (Diego: lanzar a amigos y cercanos; Manuel dio el OK general, revisión fina y abogado en curso).
+   Cuenta: código de 8 dígitos (signInWithOtp + verifyOtp), create_my_bitacora y save_onboarding (20261204_onboarding.sql).
+   Si la persona abre el link del correo en esta misma pestaña o equipo, vuelve aquí con sesión y se termina sola.
    Depende de TokPlan (plan.js) y TokRueda (rueda-inicial.js); usa SizigiaPerfil.countries() si está cargado. */
 (function (root) {
-  var PUBLICO = false;
+  var PUBLICO = true;
+  var TERMS_VERSION = 'registro-v0-borrador'; // mismo texto y versión que registro-abierto.js
+  var TERMS_TEXT = 'Acepto que Sizigia Lab guarde mis datos para usar Tok. Mis datos son míos: yo decido qué profesional ve qué, y puedo retirar el acceso o descargarlos cuando quiera.';
   var KEY = 'tok_onb';
   var STATE_V = 1;
   var TTL = 7 * 24 * 3600 * 1000;
@@ -27,12 +31,24 @@
   var ERRORS = {
     objetivos: 'Elige al menos un objetivo.', tiempo: 'Elige cuánto tiempo tienes.', estilo: 'Elige una opción.',
     anio: 'Escribe tu año de nacimiento (por ejemplo, 1988).', pais: 'Elige tu país.', consent: 'Marca la casilla para seguir, o toca "Seguir sin esto".',
-    nombre: 'Escribe tu nombre (2 a 80 caracteres).', correo: 'Revisa tu correo.', codigo: 'El código tiene 8 dígitos.'
+    nombre: 'Escribe tu nombre (2 a 80 caracteres).', correo: 'Revisa tu correo.', codigo: 'El código tiene 8 dígitos.',
+    terms: 'Marca la casilla para crear tu cuenta.'
   };
+
+  // Mensajes del servidor (Supabase Auth y las funciones) en palabras simples.
+  function friendlyError(msg) {
+    var m = String(msg || '').toLowerCase();
+    if (/rate limit|too many|seconds/.test(m)) return 'Pediste muchos códigos seguidos. Espera un minuto y vuelve a intentar.';
+    if (/expired|invalid|token/.test(m)) return 'El código no es válido o venció. Revisa el último correo o pide uno nuevo.';
+    if (/menor de edad/.test(m)) return 'Por ahora Tok es para mayores de 18.';
+    if (/correo en uso/.test(m)) return 'Ese correo ya tiene una cuenta. Entra desde Mi perfil.';
+    if (/fetch|network|failed/.test(m)) return 'No hay conexión. Revisa tu internet y vuelve a intentar.';
+    return 'No pudimos guardar tu cuenta. Vuelve a intentar en un momento.';
+  }
 
   function fresh(now) {
     return { v: STATE_V, at: now, step: 'inicio', goals: [], minutes: null, style: null, has: [], birthYear: null, country: 'CL', sex: null,
-      consent: null, pillars: {}, name: '', email: '', codeSent: false, done: false };
+      consent: null, pillars: {}, name: '', email: '', terms: false, codeSent: false, done: false };
   }
 
   // Guardado local: vence a los 7 días o si cambia la versión del estado.
@@ -61,6 +77,7 @@
       var n = String(s.name || '').trim();
       if (n.length < 2 || n.length > 80) return ERRORS.nombre;
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(s.email || '').trim())) return ERRORS.correo;
+      if (!s.terms) return ERRORS.terms;
     }
     return '';
   }
@@ -172,6 +189,8 @@
       if (!s.codeSent) return head('Último paso', 'Guarda tu plan con tu correo', 'Te mandamos un código de 8 dígitos. Sin contraseña.') +
         '<label class="ob-field"><span>Tu nombre</span><input data-field="name" autocomplete="name" maxlength="80" value="' + E(s.name) + '"></label>' +
         '<label class="ob-field"><span>Correo</span><input data-field="email" type="email" autocomplete="email" inputmode="email" value="' + E(s.email) + '"></label>' +
+        '<label class="ob-accept"><input type="checkbox" data-field="terms"' + (s.terms ? ' checked' : '') + '> <span>' + E(TERMS_TEXT) + '</span></label>' +
+        '<p class="ob-legal">Texto en revisión legal (' + TERMS_VERSION + ').</p>' +
         (ctx.error ? '<p class="ob-err">' + E(ctx.error) + '</p>' : '') + cta(ctx.busy ? 'Enviando…' : 'Enviarme el código', 'send', ctx.busy);
       return head('Último paso', 'Ingresa tu código', 'Lo enviamos a ' + s.email + '.') +
         '<label class="ob-field"><span>Código de 8 dígitos</span><input data-field="code" inputmode="numeric" autocomplete="one-time-code" maxlength="8" value="' + E(ctx.code || '') + '"></label>' +
@@ -200,7 +219,9 @@
     var timer = null;
 
     function persist() { s.at = now(); try { store && store.setItem(KEY, JSON.stringify(s)); } catch (e) {} }
-    function go(step) { s.step = step; ctx.error = ''; persist(); draw(); try { root.scrollTo(0, 0); } catch (e) {} }
+    var client = opts.client || null;
+    function track(step) { if (!ctx.demo && typeof opts.track === 'function') { try { opts.track(step); } catch (e) {} } }
+    function go(step) { s.step = step; ctx.error = ''; persist(); draw(); track(step); try { root.scrollTo(0, 0); } catch (e) {} }
     function forward() { var err = validate(s.step, s, now()); if (err) { ctx.error = err; return draw(); } go(next(s, now())); }
 
     function draw() {
@@ -222,17 +243,37 @@
       }, 60);
     }
 
-    // Paquete 2: crear la cuenta de verdad (signInWithOtp, verifyOtp, create_my_bitacora, save_onboarding).
+    // Cuenta real: código por correo, crear (o reclamar) la ficha y guardar respuestas, perfil, plan y hábitos.
     async function send() {
       var err = validate('cuenta', s, now()); if (err) { ctx.error = err; return draw(); }
       s.email = s.email.trim().toLowerCase(); s.name = s.name.trim();
       if (ctx.demo) { s.codeSent = true; persist(); return draw(); }
-      ctx.error = 'Todavía no disponible.'; draw();
+      if (!client) { ctx.error = friendlyError('network'); return draw(); }
+      ctx.busy = true; ctx.error = ''; draw();
+      var r = await client.auth.signInWithOtp({ email: s.email, options: { shouldCreateUser: true, emailRedirectTo: root.location.origin + root.location.pathname } });
+      ctx.busy = false;
+      if (r.error) { ctx.error = friendlyError(r.error.message); return draw(); }
+      s.codeSent = true; persist(); draw(); track('codigo');
     }
     async function verify() {
       if (!/^\d{8}$/.test(ctx.code)) { ctx.error = ERRORS.codigo; return draw(); }
       if (ctx.demo) { s.done = true; persist(); return draw(); }
-      ctx.error = 'Todavía no disponible.'; draw();
+      if (ctx.verified) return finish(); // el código ya sirvió; falló el guardado y se reintenta
+      ctx.busy = true; ctx.error = ''; draw();
+      var r = await client.auth.verifyOtp({ email: s.email, token: ctx.code, type: 'email' });
+      if (r.error) { ctx.busy = false; ctx.error = friendlyError(r.error.message); return draw(); }
+      ctx.verified = true;
+      return finish();
+    }
+    async function finish() {
+      ctx.busy = true; ctx.error = ''; draw();
+      var r = await client.rpc('create_my_bitacora', { p_name: s.name || 'Mi perfil', p_accept: true, p_terms_version: TERMS_VERSION });
+      if (!r.error) r = await client.rpc('save_onboarding', { p_data: payload(s) });
+      ctx.busy = false;
+      if (r.error) { console.error('onboarding', r.error); ctx.error = friendlyError(r.error.message); return draw(); }
+      s.done = true; draw(); track('listo');
+      try { store && store.removeItem(KEY); store && store.removeItem('tok_via'); store && store.setItem('tok_last_app', 'persona'); } catch (e) {}
+      setTimeout(function () { root.location.href = 'rueda_final.html'; }, 900);
     }
 
     el.addEventListener('click', function (ev) {
@@ -263,6 +304,7 @@
       if (f === 'birthYear') s.birthYear = ev.target.value ? Number(ev.target.value) : null;
       if (f === 'country') s.country = ev.target.value;
       if (f === 'consentCheck') { ctx.consentCheck = ev.target.checked; return draw(); }
+      if (f === 'terms') { s.terms = ev.target.checked; ctx.error = ''; }
       persist();
     });
     el.addEventListener('input', function (ev) {
@@ -275,11 +317,18 @@
 
     if (s.step === 'armando') s.step = 'plan';
     if (s.step === 'cuenta' && !s.email) s.codeSent = false;
-    draw();
+    draw(); track(s.step);
+    // Volvió desde el link del correo con sesión abierta: terminar sin pedir el código.
+    if (!ctx.demo && client && s.step === 'cuenta' && s.codeSent && !s.done && s.terms) {
+      client.auth.getSession().then(function (r) {
+        var sess = r && r.data && r.data.session;
+        if (sess && sess.user && String(sess.user.email || '').toLowerCase() === s.email) finish();
+      });
+    }
     return { state: function () { return s; } };
   }
 
-  var api = { PUBLICO: PUBLICO, KEY: KEY, STEPS: STEPS, MIN_AGE: MIN_AGE, MAX_GOALS: MAX_GOALS, CONSENT_VERSION: CONSENT_VERSION, MINUTES: MINUTES, STYLES: STYLES, HAS: HAS,
+  var api = { PUBLICO: PUBLICO, TERMS_VERSION: TERMS_VERSION, friendlyError: friendlyError, KEY: KEY, STEPS: STEPS, MIN_AGE: MIN_AGE, MAX_GOALS: MAX_GOALS, CONSENT_VERSION: CONSENT_VERSION, MINUTES: MINUTES, STYLES: STYLES, HAS: HAS,
     fresh: fresh, load: load, consentOk: consentOk, age: age, visible: visible, progress: progress, validate: validate, next: next, prev: prev,
     toggleGoal: toggleGoal, toggleHas: toggleHas, plan: plan, payload: payload, screen: screen, frame: frame, mount: mount };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

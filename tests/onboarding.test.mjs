@@ -4,8 +4,9 @@ const O = createRequire(import.meta.url)('../assets/onboarding.js');
 const NOW = Date.UTC(2026, 11, 1, 15, 0);
 const DAY = 24 * 3600 * 1000;
 
-// No se publica todavía: fuera de la demo no se crea la cuenta
-assert.equal(O.PUBLICO, false);
+// Publicado desde el 01-12: fuera de la demo se crea la cuenta de verdad
+assert.equal(O.PUBLICO, true);
+assert.equal(O.TERMS_VERSION, 'registro-v0-borrador');
 assert.equal(O.MIN_AGE, 18);
 assert.equal(O.CONSENT_VERSION, 'salud-v0-borrador');
 // Mismos valores de training_style que perfil.js y el check de patients
@@ -41,7 +42,14 @@ assert.match(O.validate('datos', st({ birthYear: 1990, country: 'chile' }), NOW)
 assert.equal(O.validate('datos', st({ birthYear: 1990, country: 'CL' }), NOW), '');
 assert.match(O.validate('cuenta', st({ name: 'A', email: 'a@x.cl' }), NOW), /nombre/);
 assert.match(O.validate('cuenta', st({ name: 'Ana', email: 'ana@' }), NOW), /correo/);
-assert.equal(O.validate('cuenta', st({ name: ' Ana ', email: ' ana@x.cl ' }), NOW), '');
+assert.match(O.validate('cuenta', st({ name: ' Ana ', email: ' ana@x.cl ' }), NOW), /casilla/);
+assert.equal(O.validate('cuenta', st({ name: ' Ana ', email: ' ana@x.cl ', terms: true }), NOW), '');
+// Errores del servidor en palabras simples
+assert.match(O.friendlyError('Token has expired or is invalid'), /venció/);
+assert.match(O.friendlyError('For security purposes, you can only request this after 42 seconds'), /un minuto/);
+assert.match(O.friendlyError('menor de edad'), /18/);
+assert.match(O.friendlyError('correo en uso'), /ya tiene una cuenta/);
+assert.match(O.friendlyError('algo raro'), /Vuelve a intentar/);
 
 // Menores de 18 no siguen
 assert.equal(O.next(st({ step: 'datos', birthYear: 2010 }), NOW), 'menor');
@@ -84,9 +92,11 @@ assert.match(html({ step: 'consentimiento' }), /data-act="consent" disabled/);
 assert.doesNotMatch(html({ step: 'consentimiento' }, { consentCheck: true }), /data-act="consent" disabled/);
 assert.match(html({ step: 'p:estres' }), /Pilar 4 de 6/);
 assert.match(html({ step: 'cuenta', name: '<b>x' }, { demo: true }), /&lt;b&gt;x/);
-// Fuera de la demo y sin PUBLICO: vista previa, sin formulario de correo
-assert.doesNotMatch(html({ step: 'cuenta' }, { demo: false }), /data-field="email"/);
-assert.match(html({ step: 'cuenta' }, { demo: false }), /Vista previa/);
+// Fuera de la demo: formulario de correo con aceptación de términos (sin vista previa)
+assert.match(html({ step: 'cuenta' }, { demo: false }), /data-field="email"/);
+assert.match(html({ step: 'cuenta' }, { demo: false }), /data-field="terms"/);
+assert.doesNotMatch(html({ step: 'cuenta' }, { demo: false }), /Vista previa/);
+assert.match(html({ step: 'cuenta', terms: true }, { demo: false }), /data-field="terms" checked/);
 // El plan muestra el texto legal y la firma
 const planHtml = html(Object.assign({}, base, { step: 'plan', consent: false }));
 assert.match(planHtml, /no una indicación médica/);

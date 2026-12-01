@@ -17,12 +17,23 @@
   <a class="ob-brand" href="tok.html"><img src="assets/tok/tok-lockup-horizontal-sin-bajada.svg" alt="Tok"></a>
   <div id="ob" aria-live="polite"></div>
 </main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="assets/perfil.js"></script>
 <script src="assets/plan.js"></script>
 <script src="assets/rueda-inicial.js"></script>
 <script src="assets/onboarding.js"></script>
 <script>
-  TokOnboarding.mount(document.getElementById('ob'), { demo: /[?&]demo=1\b/.test(location.search) });
+  (function () {
+    var demo = /[?&]demo=1\b/.test(location.search);
+    var sb = !demo && window.supabase ? window.supabase.createClient('https://emrlmvaelixpxrinzzzw.supabase.co', 'sb_publishable_Nov2WzyA_ez5msRix9xZhQ_GG0NOQCm') : null;
+    // Contador anónimo: una vez por pantalla y por pestaña, sin datos de la persona.
+    function track(step) {
+      if (!sb) return;
+      try { var k = 'tok_onb_seen', seen = JSON.parse(sessionStorage.getItem(k) || '[]'); if (seen.indexOf(step) >= 0) return; seen.push(step); sessionStorage.setItem(k, JSON.stringify(seen)); } catch (e) {}
+      sb.rpc('onboarding_step', { p_step: step }).then(function () {}, function () {});
+    }
+    TokOnboarding.mount(document.getElementById('ob'), { demo: demo, client: sb, track: track });
+  })();
 </script>
 </body>
 </html>

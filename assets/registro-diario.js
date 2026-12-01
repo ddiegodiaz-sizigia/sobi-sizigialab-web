@@ -17,7 +17,7 @@
     else out.push('fatiga', 'animo', 'estres', 'dolor');
     if ((ctx.injuries || []).length && !weekly) out.push('lesiones');
     if (ctx.mode !== 'comun') out.push('entreno');
-    if (ctx.mode === 'comun' && (ctx.habits || []).length) out.push('habitos');
+    if ((ctx.habits || []).length) out.push('habitos'); // deportivo también: hábitos del plan de inicio (athlete_logs.habits)
     if (ctx.cycle && !weekly) out.push('ciclo');
     out.push('nota');
     return out;
@@ -47,6 +47,8 @@
       ans.trained = a.trained == null ? null : !!a.trained;
       ans.session_rpe = blank(a.session_rpe) ? null : Number(a.session_rpe);
       ans.session_minutes = blank(a.session_minutes) ? 60 : Number(a.session_minutes);
+      ans.habits = {};
+      (ctx.habits || []).forEach(function (h) { var v = (a.habits || {})[h]; ans.habits[h] = blank(v) ? 0 : Number(v); });
     }
     ans.injuries = {};
     (ctx.injuries || []).forEach(function (i) { ans.injuries[i.id] = blank(pain[i.id]) ? null : Number(pain[i.id]); });
@@ -106,6 +108,9 @@
       out.athlete = { log_date: today, sleep_hours: Number(ans.sleep_hours), sleep_quality: Number(ans.sleep_quality), fatigue: Number(ans.fatigue), mood: Number(ans.mood), stress: Number(ans.stress),
         pain_level: pain, pain_zone: pain > 0 && ans.pain_zone ? ans.pain_zone : null, trained: trained,
         session_rpe: trained ? Number(ans.session_rpe) : null, session_minutes: trained ? Number(ans.session_minutes) : null, notes: notes };
+      if ((ctx.habits || []).length) {
+        var hd = {}; ctx.habits.forEach(function (h) { hd[h] = Number(ans.habits[h] || 0) ? 1 : 0; }); out.athlete.habits = hd;
+      }
     }
     var list = steps(ctx);
     if (list.indexOf('lesiones') >= 0) (ctx.injuries || []).forEach(function (i) { out.pain.push({ id: i.id, eva: Number(ans.injuries[i.id]) }); });
