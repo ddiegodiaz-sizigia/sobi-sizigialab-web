@@ -1,6 +1,10 @@
 /* Registro abierto: la persona o el profesional crea su cuenta solo, después de entrar con su correo.
    Persona (rueda_final.html): SizigiaAlta.persona(el, { sb, email, onDone }) → create_my_bitacora.
    Profesional (equipo.html): SizigiaAlta.profesional(el, { sb, email, onDone }) → register_professional.
+   Puertas (tok.html #ingresar): la persona llega con ?via=equipo ("me invitó mi equipo") o ?via=solo ("empiezo por mi cuenta").
+   El link del correo vuelve sin parámetros, así que la puerta se guarda en localStorage (tok_via, 24 h) al cargar la página.
+   Si entró por "me invitó mi equipo" y llega aquí, no había inscripción con su correo (rueda_final ya intentó reclamarla):
+   se le dice eso antes de ofrecerle crear su perfil.
    Migración: supabase/migrations/20261130_registro_abierto.sql. Prueba: tests/registro-abierto.test.mjs. */
 (function (root) {
   var TERMS_VERSION = 'registro-v0-borrador';
@@ -36,6 +40,39 @@
     msg = String(msg || '');
     for (var k in ERRORS) if (msg.indexOf(k) !== -1) return ERRORS[k];
     return 'No pudimos crear tu cuenta. Intenta de nuevo en un momento.';
+  }
+
+  // ---- Puerta de entrada (?via=) ----
+  var VIA_KEY = 'tok_via', VIA_TTL = 24 * 60 * 60 * 1000, VIAS = ['equipo', 'solo'];
+  function parseVia(search) {
+    var m = /[?&]via=([^&#]*)/.exec(String(search || ''));
+    var v = m ? decodeURIComponent(m[1]).toLowerCase() : '';
+    return VIAS.indexOf(v) !== -1 ? v : null;
+  }
+  // Lo guardado vale 24 h: después de eso la persona ya no viene de esa puerta.
+  function viaFrom(raw, now) {
+    try { var o = JSON.parse(raw || 'null'); } catch (e) { return null; }
+    if (!o || VIAS.indexOf(o.via) === -1 || typeof o.at !== 'number') return null;
+    return now - o.at >= 0 && now - o.at < VIA_TTL ? o.via : null;
+  }
+  function viaStore() { try { return root.localStorage || null; } catch (e) { return null; } }
+  function rememberVia(search, now) {
+    var v = parseVia(search), ls = viaStore();
+    if (v && ls) { try { ls.setItem(VIA_KEY, JSON.stringify({ via: v, at: now })); } catch (e) { /* modo privado */ } }
+    return v;
+  }
+  function currentVia(now) { var ls = viaStore(); try { return ls ? viaFrom(ls.getItem(VIA_KEY), now) : null; } catch (e) { return null; } }
+  function forgetVia() { var ls = viaStore(); try { if (ls) ls.removeItem(VIA_KEY); } catch (e) { /* nada */ } }
+
+  // Llegó por "me invitó mi equipo" pero no hay inscripción con ese correo.
+  function noInvite(email) {
+    return '<div class="tok-auth" style="text-align:left">' +
+      '<img class="tok-logo" src="assets/tok/tok-lockup-horizontal-sin-bajada.svg" alt="Tok">' +
+      '<h2 style="text-align:center">No encontramos tu inscripción</h2>' +
+      '<p style="font-size:15.5px;line-height:1.5;margin:0 0 14px">Tu equipo todavía no tiene una ficha a nombre de <b>' + E(email) + '</b>.</p>' +
+      '<p style="font-size:15px;line-height:1.5;margin:0 0 22px">Revisa que sea el mismo correo que le diste a tu médico, kine, coach o club. Si es otro, entra con ese. Si es este, pídeles que te inscriban con él.</p>' +
+      '<button class="tok-primary" id="alta-other">Entrar con otro correo</button>' +
+      '<p style="margin-top:18px;font-size:14.5px;text-align:center"><a href="#" id="alta-solo" style="color:inherit">Prefiero crear mi perfil por mi cuenta</a></p></div>';
   }
 
   var COPY = {
@@ -76,12 +113,18 @@
   }
 
   function mount(kind, el, opts) {
-    var state = { name: nameFromEmail(opts.email), role: '', accept: false, busy: false, error: '' };
+    var state = { name: nameFromEmail(opts.email), role: '', accept: false, busy: false, error: '', via: kind === 'persona' ? currentVia(Date.now()) : null };
     function read() {
       var n = el.querySelector('#alta-name'), r = el.querySelector('#alta-role'), a = el.querySelector('#alta-accept');
       state.name = n ? n.value : state.name; state.role = r ? r.value : state.role; state.accept = !!(a && a.checked);
     }
     function draw() {
+      if (kind === 'persona' && state.via === 'equipo') {
+        el.innerHTML = noInvite(opts.email);
+        el.querySelector('#alta-other').onclick = function () { opts.sb.auth.signOut().then(function () { location.reload(); }); };
+        el.querySelector('#alta-solo').onclick = function (ev) { ev.preventDefault(); state.via = 'solo'; draw(); };
+        return;
+      }
       el.innerHTML = form(kind, opts.email, state);
       el.querySelector('#alta-go').onclick = submit;
       el.querySelector('#alta-out').onclick = function (ev) { ev.preventDefault(); opts.sb.auth.signOut().then(function () { location.reload(); }); };
@@ -96,6 +139,7 @@
         : await opts.sb.rpc('register_professional', { p_name: state.name.trim(), p_role: state.role, p_accept: true, p_terms_version: TERMS_VERSION });
       state.busy = false;
       if (res.error) { state.error = friendlyError(res.error.message); return draw(); }
+      forgetVia();
       opts.onDone(res.data);
     }
     draw();
@@ -103,9 +147,13 @@
 
   var api = {
     TERMS_VERSION: TERMS_VERSION, ROLES: ROLES, nameFromEmail: nameFromEmail, validate: validate, friendlyError: friendlyError, form: form,
+    VIA_KEY: VIA_KEY, parseVia: parseVia, viaFrom: viaFrom, noInvite: noInvite,
     persona: function (el, opts) { mount('persona', el, opts); },
     profesional: function (el, opts) { mount('profesional', el, opts); }
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
-  else root.SizigiaAlta = api;
+  else {
+    root.SizigiaAlta = api;
+    if (root.location) rememberVia(root.location.search, Date.now());
+  }
 })(typeof window !== 'undefined' ? window : this);
