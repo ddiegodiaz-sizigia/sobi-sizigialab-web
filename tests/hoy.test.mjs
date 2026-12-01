@@ -46,6 +46,12 @@ assert.equal(H.thirdMetric({ injuries: false, cycle: true, mode: 'comun', habits
 assert.equal(H.thirdMetric({ mode: 'comun', habits: true }), 'habitos');
 assert.equal(H.thirdMetric({ mode: 'comun', habits: false }), 'estres');
 assert.equal(H.thirdMetric({ mode: 'deportivo' }), 'animo');
+// Hábitos del plan de inicio en el registro deportivo: también van como tercer indicador
+assert.equal(H.thirdMetric({ mode: 'deportivo', habits: true }), 'habitos');
+assert.equal(H.thirdMetric({ mode: 'deportivo', habits: true, injuries: true }), 'dolor');
+const hl = { '2026-10-20': { habits: { A: 1, B: 0 } }, '2026-10-21': { habits: { A: 1, B: 1, Viejo: 0 } }, '2026-10-19': { mood: 6 }, '2026-10-18': { habits: { Viejo: 1 } } };
+assert.deepEqual(H.habitPoints(hl, ['A', 'B']), [{ iso: '2026-10-20', value: 50 }, { iso: '2026-10-21', value: 100 }]);
+assert.deepEqual(H.habitPoints(hl, []), []);
 
 // Lo que viene
 assert.deepEqual(H.upcoming({}), []);

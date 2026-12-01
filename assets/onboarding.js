@@ -22,14 +22,16 @@
   var MINUTES = [[10, '10 min'], [20, '20 min'], [30, '30 min'], [45, '45 min o más']];
   // Mismos valores y textos que perfil.js (TRAINING): definen el mundo del semáforo.
   var STYLES = [['competitivo', 'Compito o entreno con un plan y un entrenador'], ['salud', 'Entreno por mi cuenta, por salud'], ['poco', 'Entreno poco o nada']];
+  // Mismos valores y textos que perfil.js (ACTIVITY): sexto dato del perfil.
+  var ACTIVITY = [['nada', 'No hago actividad física'], ['1_2', '1 a 2 días por semana'], ['3_4', '3 a 4 días por semana'], ['5_mas', '5 o más días por semana']];
   var HAS = [['gimnasio', 'Acceso a un gimnasio'], ['wearable', 'Reloj o anillo (WHOOP, Garmin, Apple…)'], ['examenes', 'Exámenes de sangre del último año'], ['profesional', 'Un profesional que ya me atiende']];
   var SEXES = [['F', 'Mujer'], ['M', 'Hombre']];
 
-  var STEPS = ['inicio', 'objetivos', 'tiempo', 'estilo', 'tiene', 'datos', 'consentimiento',
+  var STEPS = ['inicio', 'objetivos', 'tiempo', 'estilo', 'actividad', 'tiene', 'datos', 'consentimiento',
     'p:sueno', 'p:movimiento', 'p:nutricion', 'p:estres', 'p:relaciones', 'p:sustancias', 'rueda', 'armando', 'plan', 'cuenta'];
 
   var ERRORS = {
-    objetivos: 'Elige al menos un objetivo.', tiempo: 'Elige cuánto tiempo tienes.', estilo: 'Elige una opción.',
+    objetivos: 'Elige al menos un objetivo.', tiempo: 'Elige cuánto tiempo tienes.', estilo: 'Elige una opción.', actividad: 'Elige cuántos días te mueves.',
     anio: 'Escribe tu año de nacimiento (por ejemplo, 1988).', pais: 'Elige tu país.', consent: 'Marca la casilla para seguir, o toca "Seguir sin esto".',
     nombre: 'Escribe tu nombre (2 a 80 caracteres).', correo: 'Revisa tu correo.', codigo: 'El código tiene 8 dígitos.',
     terms: 'Marca la casilla para crear tu cuenta.'
@@ -47,7 +49,7 @@
   }
 
   function fresh(now) {
-    return { v: STATE_V, at: now, step: 'inicio', goals: [], minutes: null, style: null, has: [], birthYear: null, country: 'CL', sex: null,
+    return { v: STATE_V, at: now, step: 'inicio', goals: [], minutes: null, style: null, activity: null, has: [], birthYear: null, country: 'CL', sex: null,
       consent: null, pillars: {}, name: '', email: '', terms: false, codeSent: false, done: false };
   }
 
@@ -68,6 +70,7 @@
     if (step === 'objetivos') return s.goals.length ? '' : ERRORS.objetivos;
     if (step === 'tiempo') return s.minutes ? '' : ERRORS.tiempo;
     if (step === 'estilo') return s.style ? '' : ERRORS.estilo;
+    if (step === 'actividad') return s.activity ? '' : ERRORS.actividad;
     if (step === 'datos') {
       var y = s.birthYear;
       if (!(y >= 1920 && y <= new Date(now).getFullYear())) return ERRORS.anio;
@@ -109,7 +112,7 @@
 
   // Lo que se manda al servidor al crear la cuenta (paquete 2). Sin consentimiento, pilares = null.
   function payload(s) {
-    return { version: STATE_V, goals: s.goals.slice(0, MAX_GOALS), minutes: s.minutes, training_style: s.style, has: s.has.slice(),
+    return { version: STATE_V, goals: s.goals.slice(0, MAX_GOALS), minutes: s.minutes, training_style: s.style, activity_level: s.activity || null, has: s.has.slice(),
       birth_year: s.birthYear, country: s.country, sex: s.sex || null,
       consent: consentOk(s) ? { version: s.consent.version, accepted_at: s.consent.at } : null,
       pillars: consentOk(s) ? s.pillars : null, plan: plan(s) };
@@ -137,6 +140,8 @@
       '<div class="ob-opts">' + MINUTES.map(function (m) { return opt('minutes', m[0], m[1], s.minutes === m[0]); }).join('') + '</div>';
     if (st === 'estilo') return head('', '¿Cómo entrenas hoy?', '') +
       '<div class="ob-opts">' + STYLES.map(function (x) { return opt('style', x[0], x[1], s.style === x[0]); }).join('') + '</div>';
+    if (st === 'actividad') return head('', '¿Cuántos días a la semana haces actividad física?', 'Cualquier movimiento con intención: caminar rápido, bicicleta, gimnasio, deporte.') +
+      '<div class="ob-opts">' + ACTIVITY.map(function (x) { return opt('activity', x[0], x[1], s.activity === x[0]); }).join('') + '</div>';
     if (st === 'tiene') return head('', '¿Qué tienes hoy?', 'Marca todo lo que aplique.') +
       '<div class="ob-opts">' + HAS.map(function (h) { return opt('has', h[0], h[1], s.has.indexOf(h[0]) >= 0, '<i class="ob-check"></i>'); }).join('') +
       opt('has', 'nada', 'Nada de esto por ahora', false) + '</div>' + cta('Continuar') + skip();
@@ -293,6 +298,7 @@
       if (act === 'sex') { s.sex = s.sex === val ? null : val; persist(); return draw(); }
       if (act === 'minutes') { s.minutes = Number(val); return go(next(s, now())); }
       if (act === 'style') { s.style = val; return go(next(s, now())); }
+      if (act === 'activity') { s.activity = val; return go(next(s, now())); }
       if (act === 'score') { s.pillars[s.step.slice(2)] = Number(val); return go(next(s, now())); }
       if (act === 'consent') { s.consent = { version: CONSENT_VERSION, at: new Date(now()).toISOString() }; return go(next(s, now())); }
       if (act === 'send') return send();
@@ -328,7 +334,7 @@
     return { state: function () { return s; } };
   }
 
-  var api = { PUBLICO: PUBLICO, TERMS_VERSION: TERMS_VERSION, friendlyError: friendlyError, KEY: KEY, STEPS: STEPS, MIN_AGE: MIN_AGE, MAX_GOALS: MAX_GOALS, CONSENT_VERSION: CONSENT_VERSION, MINUTES: MINUTES, STYLES: STYLES, HAS: HAS,
+  var api = { PUBLICO: PUBLICO, TERMS_VERSION: TERMS_VERSION, friendlyError: friendlyError, KEY: KEY, STEPS: STEPS, MIN_AGE: MIN_AGE, MAX_GOALS: MAX_GOALS, CONSENT_VERSION: CONSENT_VERSION, MINUTES: MINUTES, STYLES: STYLES, ACTIVITY: ACTIVITY, HAS: HAS,
     fresh: fresh, load: load, consentOk: consentOk, age: age, visible: visible, progress: progress, validate: validate, next: next, prev: prev,
     toggleGoal: toggleGoal, toggleHas: toggleHas, plan: plan, payload: payload, screen: screen, frame: frame, mount: mount };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

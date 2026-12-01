@@ -11,6 +11,9 @@ assert.equal(O.MIN_AGE, 18);
 assert.equal(O.CONSENT_VERSION, 'salud-v0-borrador');
 // Mismos valores de training_style que perfil.js y el check de patients
 assert.deepEqual(O.STYLES.map(s => s[0]), ['competitivo', 'salud', 'poco']);
+// Actividad física: mismos valores que perfil.js (ACTIVITY) y el check de set_my_profile_v2; va después de "cómo entrenas"
+assert.deepEqual(O.ACTIVITY.map(s => s[0]), ['nada', '1_2', '3_4', '5_mas']);
+assert.equal(O.STEPS.indexOf('actividad'), O.STEPS.indexOf('estilo') + 1);
 
 // Guardado local: válido 7 días, versión y paso conocidos; si no, parte de cero
 const s0 = O.fresh(NOW);
@@ -36,6 +39,9 @@ assert.deepEqual(O.toggleHas(['gimnasio'], 'nada'), []);
 const st = (o) => Object.assign(O.fresh(NOW), o);
 assert.match(O.validate('objetivos', st({}), NOW), /objetivo/);
 assert.equal(O.validate('objetivos', st({ goals: ['dormir'] }), NOW), '');
+assert.match(O.validate('actividad', st({}), NOW), /días/);
+assert.equal(O.validate('actividad', st({ activity: '3_4' }), NOW), '');
+assert.equal(O.payload(st({ goals: ['dormir'], activity: '1_2' })).activity_level, '1_2');
 assert.match(O.validate('datos', st({ birthYear: null }), NOW), /año/);
 assert.match(O.validate('datos', st({ birthYear: 1900 }), NOW), /año/);
 assert.match(O.validate('datos', st({ birthYear: 1990, country: 'chile' }), NOW), /país/);
@@ -57,11 +63,11 @@ assert.equal(O.next(st({ step: 'datos', birthYear: 2008 }), NOW), 'consentimient
 
 // Con consentimiento: 6 pilares y rueda; sin él, del consentimiento al plan
 const yes = st({ consent: { version: O.CONSENT_VERSION, at: 'x' } });
-assert.equal(O.visible(yes).length, 17);
+assert.equal(O.visible(yes).length, 18);
 assert.equal(O.next(Object.assign({}, yes, { step: 'consentimiento' }), NOW), 'p:sueno');
 assert.equal(O.next(Object.assign({}, yes, { step: 'p:sustancias' }), NOW), 'rueda');
 const no = st({ consent: false });
-assert.equal(O.visible(no).length, 10);
+assert.equal(O.visible(no).length, 11);
 assert.equal(O.next(Object.assign({}, no, { step: 'consentimiento' }), NOW), 'armando');
 assert.equal(O.prev(Object.assign({}, no, { step: 'plan' })), 'consentimiento');
 assert.equal(O.prev(Object.assign({}, yes, { step: 'plan' })), 'rueda');
