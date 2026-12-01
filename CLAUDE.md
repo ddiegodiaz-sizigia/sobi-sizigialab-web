@@ -17,7 +17,7 @@ Dueño: Diego Díaz (ddiegodiaz@gmail.com). No mezclar con su trabajo en Lemu. E
 3. Toda tabla nueva: migración idempotente en `supabase/migrations/` con RLS y prueba en transacción que se deshace.
 4. Datos de salud: ciclo y salud mental nunca los lee un admin por RLS directo; solo la persona o un profesional con permiso por función que registre el acceso en `access_log`.
 5. Semáforo: informativo, reglas visibles (`assets/semaforo.js`), umbrales validados por Manuel. Nunca un veredicto clínico. Planes, pautas y respuestas del chat son educación y hábitos, nunca indicación médica.
-6. Copy público: no usar la palabra "SOBI"; usar Sizigia Lab o Medicina Humana. El espacio de la persona se llama "Mi perfil"; "Mi bitácora" no aparece en nada visible (decisión 29-11). Nombres internos (`create_my_bitacora`, scope `bitacora`, `journal_entries`) quedan igual. No usar la negación tipo "no es X, es Y" para afirmar.
+6. Copy público: no usar la palabra "SOBI". Dentro de la plataforma el producto se llama Tok; Sizigia Lab es la empresa y responsable legal; Medicina Humana solo cuando se hable de esa organización o de la consulta de Manuel (decisión de Diego 01-12). El espacio de la persona se llama "Mi perfil"; "Mi bitácora" no aparece en nada visible (decisión 29-11). Nombres internos (`create_my_bitacora`, scope `bitacora`, `journal_entries`) quedan igual. No usar la negación tipo "no es X, es Y" para afirmar.
 7. Rama por tema (`feat/...`) y PR a `main`. Cloudflare despliega al hacer push a `main`. No pushear a `main` directo; el merge lo aprueba Diego.
 
 ## Cómo mantener esta memoria
