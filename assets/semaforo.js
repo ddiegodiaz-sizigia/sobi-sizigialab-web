@@ -2,7 +2,9 @@
 // ============ SEMÁFORO DE DISPONIBILIDAD v1 (reglas simples y explicables, sin ML) ============
 // PROPUESTA pendiente de validación por el Dr. Acuña: los umbrales son ajustables acá.
 // Es una señal para conversar antes de entrenar, no un diagnóstico ni una predicción clínica.
-// Todos los datos son autoinformados por el atleta en su registro deportivo (tabla athlete_logs).
+// Todos los datos son autoinformados en el registro diario (tabla athlete_logs), el mismo para todos.
+// Dos mundos (patients.training_style, ver assets/perfil.js): 'deportista' usa todas las reglas; 'general' las mismas sin la de carga
+// (quien no entrena con plan no tiene una carga de referencia que comparar). El estrés cuenta en los dos.
 const SEM_RULES = {
   maxAgeDays: 2,          // un registro más viejo que esto = "sin datos", nunca verde
   painRed: 7,             // dolor >= 7 en el último registro
@@ -13,6 +15,7 @@ const SEM_RULES = {
   fatigueYellow: 8,
   fatigueRiseYellow: 2,   // fatiga prom. 3 últimos vs. línea base (registros previos de 28 días, mínimo 7)
   moodYellow: 3,
+  stressYellow: 8,         // estrés >= 8 en el último registro
   acwrYellow: 1.5,        // carga 7 días / promedio semanal de 28 días (mínimo 21 días con registros en la ventana)
   baselineMinLogs: 7,
   acwrMinSpanDays: 21
@@ -25,14 +28,15 @@ function semFmt(iso) { return iso.slice(8, 10) + '-' + iso.slice(5, 7); }
 function semAvg(arr) { return arr.length ? arr.reduce((a, b) => a + b, 0) / arr.length : null; }
 function semLoad(l) { return l.trained && l.session_rpe && l.session_minutes ? l.session_rpe * l.session_minutes : 0; }
 
-// logs: filas de athlete_logs de UN paciente (cualquier orden). Devuelve { level, reasons:[{level,text}], last }
-function computeSemaforo(logsIn) {
-  const R = SEM_RULES;
+// logs: filas de athlete_logs de UN paciente (cualquier orden). opts: { world: 'deportista'|'general' } (por defecto deportista).
+// Devuelve { level, reasons:[{level,text}], last, checks, why, world }
+function computeSemaforo(logsIn, opts) {
+  const R = SEM_RULES, world = opts && opts.world === 'general' ? 'general' : 'deportista';
   const logs = (logsIn || []).slice().sort((a, b) => a.log_date < b.log_date ? 1 : -1);
-  if (!logs.length) return { level: 'gris', reasons: [{ level: 'gris', text: 'Sin registros deportivos cargados.' }], last: null };
+  if (!logs.length) return { level: 'gris', reasons: [{ level: 'gris', text: 'Sin registros cargados.' }], last: null, world: world };
   const last = logs[0];
   const age = semDaysAgo(last.log_date);
-  if (age > R.maxAgeDays) return { level: 'gris', reasons: [{ level: 'gris', text: 'Último registro hace ' + age + ' días (' + semFmt(last.log_date) + '): no hay dato vigente.' }], last: last };
+  if (age > R.maxAgeDays) return { level: 'gris', reasons: [{ level: 'gris', text: 'Último registro hace ' + age + ' días (' + semFmt(last.log_date) + '): no hay dato vigente.' }], last: last, world: world };
 
   const reasons = [];
   const add = (level, text) => reasons.push({ level: level, text: text });
@@ -60,9 +64,10 @@ function computeSemaforo(logsIn) {
     add('amarillo', 'Fatiga promedio de 3 días (' + semAvg(fat3).toFixed(1) + ') sobre su línea base de 28 días (' + semAvg(base).toFixed(1) + ').');
   }
   if (last.mood != null && last.mood <= R.moodYellow) add('amarillo', 'Ánimo ' + last.mood + '/10 el ' + semFmt(last.log_date) + '.');
+  if (last.stress != null && last.stress >= R.stressYellow) add('amarillo', 'Estrés ' + last.stress + '/10 el ' + semFmt(last.log_date) + '.');
 
   const win28 = logs.filter(l => semDaysAgo(l.log_date) <= 27);
-  if (win28.length) {
+  if (world === 'deportista' && win28.length) {
     const span = semDaysAgo(win28[win28.length - 1].log_date);
     const acute = logs.filter(l => semDaysAgo(l.log_date) <= 6).reduce((a, l) => a + semLoad(l), 0);
     const chronicWeekly = win28.reduce((a, l) => a + semLoad(l), 0) / 4;
@@ -72,14 +77,14 @@ function computeSemaforo(logsIn) {
   }
 
   const level = reasons.some(r => r.level === 'rojo') ? 'rojo' : reasons.length ? 'amarillo' : 'verde';
-  const checks = semChecks(logs, last);
-  return { level: level, reasons: reasons, last: last, checks: checks, why: semWhy(level, checks, last) };
+  const checks = semChecks(logs, last, world);
+  return { level: level, reasons: reasons, last: last, checks: checks, why: semWhy(level, checks, last), world: world };
 }
 
 
 // ============ EXPLICACIÓN: qué se revisó y por qué sale este color ============
 // Cada control dice si pasó, si dio alerta o si no hay dato. Así "verde" siempre viene con su evidencia.
-function semChecks(logs, last) {
+function semChecks(logs, last, world) {
   const R = SEM_RULES, out = [];
   const add = (key, label, status, detail) => out.push({ key: key, label: label, status: status, detail: detail });
   const has = v => v != null;
@@ -97,6 +102,9 @@ function semChecks(logs, last) {
   else add('fatiga', 'Fatiga', 'nodata', 'no informado');
   if (has(last.mood)) add('animo', 'Ánimo', last.mood <= R.moodYellow ? 'warn' : 'ok', last.mood + '/10 (precaución en ' + R.moodYellow + ' o menos)');
   else add('animo', 'Ánimo', 'nodata', 'no informado');
+  if (has(last.stress)) add('estres', 'Estrés', last.stress >= R.stressYellow ? 'warn' : 'ok', last.stress + '/10 (precaución desde ' + R.stressYellow + ')');
+  else add('estres', 'Estrés', 'nodata', 'no informado');
+  if (world === 'general') return out;
   const win28 = logs.filter(l => semDaysAgo(l.log_date) <= 27);
   const span = win28.length ? semDaysAgo(win28[win28.length - 1].log_date) : 0;
   const chronic = win28.reduce((a, l) => a + semLoad(l), 0) / 4;

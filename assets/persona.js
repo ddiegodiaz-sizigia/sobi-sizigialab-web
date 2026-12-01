@@ -11,6 +11,7 @@
     sleep:   { label: 'Sueño',  get: function (l) { return l.sleep_hours; } },
     fatigue: { label: 'Fatiga', get: function (l) { return l.fatigue; } },
     mood:    { label: 'Ánimo',  get: function (l) { return l.mood; } },
+    stress:  { label: 'Estrés', chart: 'fatigue', get: function (l) { return l.stress; } },
     pain:    { label: 'Dolor',  get: function (l) { return l.pain_level; } },
     load:    { label: 'Carga',  get: function (l) { return typeof sessionLoad === 'function' ? sessionLoad(l) : null; } }
   };
@@ -53,7 +54,9 @@
 
   // ---------- Semáforo explicado ----------
   function semaforoResult() {
-    return comun() ? root.SizigiaRegistro.semaforo() : computeSemaforo(Object.keys(athleteLogs()).map(function (k) { return athleteLogs()[k]; }));
+    if (comun()) return root.SizigiaRegistro.semaforo();
+    var world = root.SizigiaPerfil && root.SizigiaPerfil.currentWorld ? root.SizigiaPerfil.currentWorld() : 'deportista';
+    return computeSemaforo(Object.keys(athleteLogs()).map(function (k) { return athleteLogs()[k]; }), { world: world });
   }
   function semaforoCard() {
     ensure();
@@ -62,7 +65,7 @@
     var col = { verde: '#55704F', amarillo: '#B8862B', rojo: '#A13D2D', gris: '#8a8578' }[r.level];
     var nm = { verde: 'Verde', amarillo: 'Amarillo', rojo: 'Rojo', gris: 'Gris' }[r.level];
     var h = '<div class="card" style="margin-bottom:16px;"><div class="p-sem"><span class="p-dot" style="background:' + col + '"></span><div style="flex:1">';
-    h += '<h3 style="margin:0">Tu semáforo de hoy: ' + nm + '</h3><div class="card-sub" style="margin:2px 0 0">' + E({rojo:'Conviene revisar tu carga con tu médico antes de entrenar fuerte',amarillo:'Precaución: conversa con tu equipo si se mantiene',verde:'Sin alertas en lo que registraste',gris:'Sin datos recientes: completa tu registro para actualizarlo'}[r.level]) + '</div>';
+    h += '<h3 style="margin:0">Tu semáforo de hoy: ' + nm + '</h3><div class="card-sub" style="margin:2px 0 0">' + E({rojo:r.world === 'general' ? 'Conviene conversarlo con tu médico antes de exigirte físicamente' : 'Conviene revisar tu carga con tu médico antes de entrenar fuerte',amarillo:'Precaución: conversa con tu equipo si se mantiene',verde:'Sin alertas en lo que registraste',gris:'Sin datos recientes: completa tu registro para actualizarlo'}[r.level]) + '</div>';
     r.reasons.forEach(function (x) { h += '<div style="font-size:15px;margin:4px 0">' + E(x.text) + '</div>'; });
     h += semChecksHTML(r.checks || [], r.why || '', escapeHtml);
     h += '<div class="tc-note">Señal informativa calculada con lo que registras. No es un diagnóstico ni una recomendación médica automática.</div></div></div></div>';
@@ -72,7 +75,14 @@
   // ---------- Tendencias ----------
   // Registro general (assets/registro-comun.js): otro semáforo y otras métricas, mismo gráfico.
   function comun() { return !!(root.SizigiaRegistro && root.SizigiaRegistro.isComun()); }
-  function metrics() { return comun() ? root.SizigiaRegistro.TREND_METRICS : METRICS; }
+  function metrics() {
+    if (comun()) return root.SizigiaRegistro.TREND_METRICS;
+    // Público general: sin gráfico de carga (no tiene reglas de carga en el semáforo).
+    if (root.SizigiaPerfil && root.SizigiaPerfil.currentWorld && root.SizigiaPerfil.currentWorld() === 'general') {
+      var m = {}; Object.keys(METRICS).forEach(function (k) { if (k !== 'load') m[k] = METRICS[k]; }); return m;
+    }
+    return METRICS;
+  }
   function metricKey() { var m = metrics(); return m[ui.metric] ? ui.metric : Object.keys(m)[0]; }
   function trendPoints(m) {
     if (comun()) return root.SizigiaRegistro.trendPoints(m);
@@ -90,7 +100,7 @@
     var el = document.getElementById('persona-trend');
     if (!el || !root.SizigiaCharts) return;
     var k = metricKey(), weekly = comun() && root.SizigiaRegistro.settings().frequency === 'semanal';
-    var chart = comun() ? root.SizigiaRegistro.TREND_METRICS[k].chart : k;
+    var chart = comun() ? root.SizigiaRegistro.TREND_METRICS[k].chart : (METRICS[k].chart || k);
     root.SizigiaCharts.mount(el, trendPoints(k), { metric: chart, label: metrics()[k].label, today: todayISO(), days: weekly ? 60 : 14 });
   }
 

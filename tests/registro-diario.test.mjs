@@ -5,11 +5,11 @@ const dep = { mode: 'deportivo', frequency: 'diaria', habits: [], injuries: [], 
 const gen = { mode: 'comun', frequency: 'diaria', habits: ['Caminar', 'Agua'], injuries: [], cycle: false };
 
 // Pasos según el tipo de registro
-assert.deepEqual(D.steps(dep), ['sueno', 'fatiga', 'animo', 'dolor', 'entreno', 'nota']);
+assert.deepEqual(D.steps(dep), ['sueno', 'fatiga', 'animo', 'estres', 'dolor', 'entreno', 'nota']);
 assert.deepEqual(D.steps(gen), ['sueno', 'energia', 'estres', 'habitos', 'nota']);
 assert.deepEqual(D.steps({ ...gen, habits: [] }), ['sueno', 'energia', 'estres', 'nota']);
 const full = { ...dep, injuries: [{ id: 'r', name: 'Rodilla (lado derecho)', last: 4 }], cycle: true };
-assert.deepEqual(D.steps(full), ['sueno', 'fatiga', 'animo', 'dolor', 'lesiones', 'entreno', 'ciclo', 'nota']);
+assert.deepEqual(D.steps(full), ['sueno', 'fatiga', 'animo', 'estres', 'dolor', 'lesiones', 'entreno', 'ciclo', 'nota']);
 // Semanal: sin lesiones ni ciclo (son de cada día)
 assert.deepEqual(D.steps({ ...gen, frequency: 'semanal', injuries: full.injuries, cycle: true }), ['sueno', 'energia', 'estres', 'habitos', 'nota']);
 
@@ -39,14 +39,14 @@ assert.match(D.validateStep('fatiga', { fatigue: 11 }, full), /fatiga/);
 const w = { ...gen, frequency: 'semanal' }, wa = D.defaults(w, {}); wa.habits.Caminar = 8;
 assert.match(D.validateStep('habitos', wa, w), /Caminar/);
 // Primer error: vuelve al paso que falta
-b.fatigue = 5; b.mood = 6; b.injuries.r = 2; b.bleeding = false;
+b.fatigue = 5; b.mood = 6; b.stress = 4; b.injuries.r = 2; b.bleeding = false;
 assert.equal(D.firstError(full, b), null);
 b.mood = null; assert.deepEqual(D.firstError(full, b), { step: 2, error: 'Elige tu ánimo de hoy.' });
 
 // Filas: deportivo
 b.mood = 6; b.pain_level = 3; b.pain_zone = 'Rodilla'; b.notes = '  ';
 let r = D.buildRows(full, b, T, T);
-assert.deepEqual(r.athlete, { log_date: T, sleep_hours: 7, sleep_quality: 6, fatigue: 5, mood: 6, pain_level: 3, pain_zone: 'Rodilla', trained: true, session_rpe: 7, session_minutes: 60, notes: null });
+assert.deepEqual(r.athlete, { log_date: T, sleep_hours: 7, sleep_quality: 6, fatigue: 5, mood: 6, stress: 4, pain_level: 3, pain_zone: 'Rodilla', trained: true, session_rpe: 7, session_minutes: 60, notes: null });
 assert.equal(r.wellness, null);
 assert.deepEqual(r.pain, [{ id: 'r', eva: 2 }]);
 assert.deepEqual(r.cycle, { bleeding: false, flow: null, symptoms: [] });

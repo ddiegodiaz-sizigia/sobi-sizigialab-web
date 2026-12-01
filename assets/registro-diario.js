@@ -14,7 +14,7 @@
   function steps(ctx) {
     var weekly = ctx.mode === 'comun' && ctx.frequency === 'semanal', out = ['sueno'];
     if (ctx.mode === 'comun') out.push('energia', 'estres');
-    else out.push('fatiga', 'animo', 'dolor');
+    else out.push('fatiga', 'animo', 'estres', 'dolor');
     if ((ctx.injuries || []).length && !weekly) out.push('lesiones');
     if (ctx.mode !== 'comun') out.push('entreno');
     if (ctx.mode === 'comun' && (ctx.habits || []).length) out.push('habitos');
@@ -41,6 +41,7 @@
     } else {
       ans.fatigue = blank(a.fatigue) ? null : Number(a.fatigue);
       ans.mood = blank(a.mood) ? null : Number(a.mood);
+      ans.stress = blank(a.stress) ? null : Number(a.stress);
       ans.pain_level = blank(a.pain_level) ? null : Number(a.pain_level);
       ans.pain_zone = a.pain_zone || '';
       ans.trained = a.trained == null ? null : !!a.trained;
@@ -102,7 +103,7 @@
         sleep_quality: blank(ans.sleep_quality) ? null : Number(ans.sleep_quality), stress: Number(ans.stress), habits: habits, notes: notes };
     } else {
       var pain = Number(ans.pain_level), trained = !!ans.trained;
-      out.athlete = { log_date: today, sleep_hours: Number(ans.sleep_hours), sleep_quality: Number(ans.sleep_quality), fatigue: Number(ans.fatigue), mood: Number(ans.mood),
+      out.athlete = { log_date: today, sleep_hours: Number(ans.sleep_hours), sleep_quality: Number(ans.sleep_quality), fatigue: Number(ans.fatigue), mood: Number(ans.mood), stress: Number(ans.stress),
         pain_level: pain, pain_zone: pain > 0 && ans.pain_zone ? ans.pain_zone : null, trained: trained,
         session_rpe: trained ? Number(ans.session_rpe) : null, session_minutes: trained ? Number(ans.session_minutes) : null, notes: notes };
     }
@@ -124,7 +125,7 @@
     animo: ['¿Cómo está tu ánimo?', '1 = muy bajo · 10 = muy bien'],
     dolor: ['¿Algún dolor o molestia?', '0 = nada · 10 = máximo'],
     lesiones: ['¿Cómo están tus lesiones hoy?', 'Dolor de 0 a 10 en cada una.'],
-    entreno: ['¿Entrenaste hoy?', 'Si hubo sesión, qué tan exigente fue y cuánto duró.'],
+    entreno: ['¿Entrenaste o hiciste actividad física hoy?', 'Cuenta cualquier actividad: gimnasio, deporte, caminata o bici. Si hubo, qué tan exigente fue y cuánto duró.'],
     habitos: ['Tus hábitos', ''],
     ciclo: ['Tu ciclo', 'Solo tú ves esto, salvo que lo autorices a tu equipo.'],
     nota: ['¿Algo que tu equipo deba saber?', 'Opcional. Lo ven quienes tienen permiso sobre tu registro.']

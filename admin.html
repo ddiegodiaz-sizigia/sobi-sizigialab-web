@@ -1011,7 +1011,7 @@ async function loadStatusData() {
     let logsByPatient = {}, logsError = null;
     const from60 = new Date(); from60.setDate(from60.getDate() - 60);
     const from60ISO = from60.getFullYear()+'-'+String(from60.getMonth()+1).padStart(2,'0')+'-'+String(from60.getDate()).padStart(2,'0');
-    const { data: logs, error: e4 } = await sb.from('athlete_logs').select('patient_id, log_date, sleep_hours, sleep_quality, fatigue, mood, pain_level, pain_zone, trained, session_rpe, session_minutes').gte('log_date', from60ISO);
+    const { data: logs, error: e4 } = await sb.from('athlete_logs').select('patient_id, log_date, sleep_hours, sleep_quality, fatigue, mood, stress, pain_level, pain_zone, trained, session_rpe, session_minutes').gte('log_date', from60ISO);
     if (e4) logsError = e4.message || 'error'; else (logs || []).forEach(r => { (logsByPatient[r.patient_id] = logsByPatient[r.patient_id] || []).push(r); });
     statusData = { checkinsByPatient: byPatient, lastExamByPatient: lastExam, lastLoginByPatient: lastLogin, logsByPatient: logsByPatient, logsError: logsError, loaded: true, error: null };
   } catch (e) {
@@ -1047,7 +1047,8 @@ function renderSemaforoHTML() {
   activeClients().forEach(c => {
     const logs = (statusData.logsByPatient || {})[c.id];
     if (!logs || !logs.length) return;          // solo quienes usan el registro deportivo (últimos 60 días)
-    rows.push({ c: c, s: computeSemaforo(logs) });
+    // Mundo según "¿Cómo entrenas hoy?" (patients.training_style): público general sin reglas de carga. Sin dato = deportista.
+    rows.push({ c: c, s: computeSemaforo(logs, { world: c.training_style === 'salud' || c.training_style === 'poco' ? 'general' : 'deportista' }) });
   });
   let html = `<h3 style="margin:18px 0 4px 0;font-size:15px;">Semáforo de disponibilidad</h3>
     <div class="sub" style="margin-bottom:10px;font-size:12.5px;color:var(--muted);">Reglas simples sobre el registro deportivo que cada atleta carga. Propuesta pendiente de validación por el Dr. Acuña. Es una señal para conversar antes de entrenar, no un diagnóstico ni una predicción. Cada alerta indica el dato que la origina.</div>`;
