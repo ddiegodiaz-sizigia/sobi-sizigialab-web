@@ -13,6 +13,17 @@ assert.deepEqual(D.steps(full), ['sueno', 'fatiga', 'animo', 'estres', 'dolor', 
 // Semanal: sin lesiones ni ciclo (son de cada día)
 assert.deepEqual(D.steps({ ...gen, frequency: 'semanal', injuries: full.injuries, cycle: true }), ['sueno', 'energia', 'estres', 'habitos', 'nota']);
 
+// Deportivo con hábitos (plan de inicio): paso de hábitos después del entreno, se guardan en athlete_logs.habits
+const depH = { ...dep, habits: ['Caminar 20 min', 'Luz AM'] };
+assert.deepEqual(D.steps(depH), ['sueno', 'fatiga', 'animo', 'estres', 'dolor', 'entreno', 'habitos', 'nota']);
+const dh = D.defaults(depH, { athlete: { habits: { 'Luz AM': 1 } } });
+assert.deepEqual(dh.habits, { 'Caminar 20 min': 0, 'Luz AM': 1 });
+dh.habits['Caminar 20 min'] = 1;
+Object.assign(dh, { sleep_quality: 7, fatigue: 3, mood: 7, stress: 4, pain_level: 0, trained: false });
+assert.equal(D.firstError(depH, dh), null);
+assert.deepEqual(D.buildRows(depH, dh, T, T).athlete.habits, { 'Caminar 20 min': 1, 'Luz AM': 1 });
+assert.equal('habits' in D.buildRows(dep, D.defaults(dep, {}), T, T).athlete, false); // sin hábitos no se toca la columna
+
 // Valores iniciales: vacío para elegir con un toque; lo registrado hoy si existe
 let a = D.defaults(full, {});
 assert.equal(a.sleep_hours, 7); assert.equal(a.fatigue, null); assert.equal(a.trained, null); assert.equal(a.injuries.r, null); assert.equal(a.bleeding, null);

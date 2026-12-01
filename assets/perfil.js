@@ -3,7 +3,8 @@
    Tarjeta "Completa tu perfil" (Resumen y Hoy > Mi equipo > Mi registro y perfil). Se conecta desde persona.js (profileCard) y hoy.js (missing).
    Usa los globals de rueda_final.html (state, supabaseClient, currentPatientId, isDemoMode, render, saveState).
    Sexo y ciclo ya venían en state.profile; el resto se lee de patients una vez por sesión.
-   Migraciones: supabase/migrations/20261201_perfil.sql y 20261203_registro_unico.sql (set_my_profile_v3). Prueba: tests/perfil.test.mjs. */
+   Migraciones: supabase/migrations/20261201_perfil.sql y 20261203_registro_unico.sql (set_my_profile_v3). Prueba: tests/perfil.test.mjs.
+   Consentimiento de salud del onboarding (20261204_onboarding.sql): si está vigente, la tarjeta ofrece retirarlo (withdraw_health_consent borra los pilares). */
 (function (root) {
   'use strict';
   var SEXES = [['femenino', 'Femenino'], ['masculino', 'Masculino'], ['no_indica', 'Prefiero no decirlo']];
@@ -100,7 +101,7 @@
   }
 
   // ---------- Pantalla (usa los globals de rueda_final.html) ----------
-  var ui = { loaded: false, loading: false, editing: false, busy: false, msg: '' };
+  var ui = { loaded: false, loading: false, editing: false, busy: false, msg: '', consent: false };
   function prof() {
     if (!state.profile) state.profile = { sex: null, tracksCycle: false };
     return state.profile;
@@ -123,10 +124,28 @@
       if (!r.error && r.data) { p.birthYear = r.data.birth_year; p.country = r.data.country; p.goal = r.data.goal; p.activity = r.data.activity_level; p.training = r.data.training_style; }
       render();
     });
+    supabaseClient.from('health_consent_events').select('action').eq('patient_id', currentPatientId).order('created_at', { ascending: false }).order('id', { ascending: false }).limit(1).then(function (r) {
+      var was = ui.consent; ui.consent = !r.error && !!r.data && !!r.data[0] && r.data[0].action === 'accept';
+      if (was !== ui.consent) render();
+    });
   }
   function missing() { load(); return ui.loaded && !isComplete(prof()); }
   // Mundo del semáforo de la persona en sesión ('deportista' mientras no responda).
   function currentWorld() { load(); return world(prof().training); }
+
+  function consentHTML() {
+    if (!ui.consent) return '';
+    return '<div class="card-sub" style="margin-top:14px">Nos diste permiso para guardar tus respuestas de salud del inicio (tus 6 pilares). Puedes retirarlo: se borran y tu plan sigue igual.</div>' +
+      '<button type="button" class="btn small" onclick="SizigiaPerfil.withdrawConsent()">Retirar permiso y borrar</button>';
+  }
+  async function withdrawConsent() {
+    if (!root.confirm || !root.confirm('¿Retirar el permiso? Se borran tus respuestas de salud del inicio (los 6 pilares). No se puede deshacer.')) return;
+    if (!isDemoMode && currentPatientId) {
+      var r = await supabaseClient.rpc('withdraw_health_consent');
+      if (r.error) { ui.msg = 'No se pudo retirar el permiso. Reintenta en un momento.'; return render(); }
+    }
+    ui.consent = false; render();
+  }
 
   // mode 'resumen': solo si falta algo (o el botón de ciclo, como antes). mode 'perfil': siempre (formulario o resumen con Editar).
   function card(mode) {
@@ -138,11 +157,11 @@
     if (complete && !ui.editing) {
       if (mode !== 'perfil') return cycleBtn ? '<div style="font-size:14px;margin:0 0 16px">' + cycleBtn + '</div>' : '';
       return '<div class="card" style="margin-bottom:16px;"><h3>Mi perfil</h3><div class="card-sub">Solo lo ve tu equipo autorizado.</div>' + summary(p) +
-        '<button class="btn small" onclick="SizigiaPerfil.edit(true)">Editar</button>' + (cycleBtn ? ' ' + cycleBtn : '') + '</div>';
+        '<button class="btn small" onclick="SizigiaPerfil.edit(true)">Editar</button>' + (cycleBtn ? ' ' + cycleBtn : '') + consentHTML() + '</div>';
     }
     var h = '<div class="card" style="margin-bottom:16px;' + (complete ? '' : 'border-left:3px solid var(--gold);') + '"><h3>' + (complete ? 'Editar mi perfil' : 'Completa tu perfil') + '</h3>';
     h += '<div class="card-sub">Seis datos, menos de un minuto. Ajustan tus referencias clínicas, tu semáforo y lo que te mostramos. Solo lo ve tu equipo autorizado.</div>';
-    return h + form(p, { msg: ui.msg, busy: ui.busy, canCancel: complete }) + '</div>';
+    return h + form(p, { msg: ui.msg, busy: ui.busy, canCancel: complete }) + (mode === 'perfil' ? consentHTML() : '') + '</div>';
   }
   function edit(on) { ui.editing = !!on; ui.msg = ''; render(); }
   function read() {
@@ -170,7 +189,7 @@
   var api = {
     SEXES: SEXES, GOALS: GOALS, ACTIVITY: ACTIVITY, TRAINING: TRAINING, world: world, COUNTRY_CODES: COUNTRY_CODES, MIN_YEAR: MIN_YEAR,
     years: years, countries: countries, countryName: countryName, validate: validate, isComplete: isComplete, friendlyError: friendlyError,
-    form: form, summary: summary, card: card, missing: missing, currentWorld: currentWorld, edit: edit, save: save
+    form: form, summary: summary, card: card, missing: missing, currentWorld: currentWorld, edit: edit, save: save, withdrawConsent: withdrawConsent
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.SizigiaPerfil = api;
