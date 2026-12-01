@@ -31,3 +31,24 @@ assert.doesNotMatch(A.form('persona', 'a@x.cl', st), /alta-role/);
 assert.match(A.form('profesional', 'a@x.cl', st), /alta-role/);
 assert.equal(A.TERMS_VERSION, 'registro-v0-borrador');
 console.log('registro-abierto: ok');
+
+// Puertas (tok.html #ingresar): ?via=equipo | ?via=solo, el resto se ignora
+assert.equal(A.parseVia('?via=equipo'), 'equipo');
+assert.equal(A.parseVia('?demo=1&via=SOLO#x'), 'solo');
+assert.equal(A.parseVia('?via=profesional'), null);
+assert.equal(A.parseVia(''), null);
+assert.equal(A.parseVia(undefined), null);
+// Lo guardado vale 24 h; basura o futuro no cuenta
+const H = 60 * 60 * 1000, t0 = 1_800_000_000_000;
+assert.equal(A.viaFrom(JSON.stringify({ via: 'equipo', at: t0 }), t0 + 23 * H), 'equipo');
+assert.equal(A.viaFrom(JSON.stringify({ via: 'equipo', at: t0 }), t0 + 25 * H), null);
+assert.equal(A.viaFrom(JSON.stringify({ via: 'equipo', at: t0 + H }), t0), null);
+assert.equal(A.viaFrom(JSON.stringify({ via: 'otra', at: t0 }), t0), null);
+assert.equal(A.viaFrom('{roto', t0), null);
+assert.equal(A.viaFrom(null, t0), null);
+// "Sin inscripción": escapa el correo, ofrece otro correo y crear el perfil igual
+const ni = A.noInvite('<b>@x.cl');
+assert.doesNotMatch(ni, /<b>@x/);
+assert.match(ni, /alta-other/);
+assert.match(ni, /alta-solo/);
+assert.match(ni, /No encontramos tu inscripción/);
