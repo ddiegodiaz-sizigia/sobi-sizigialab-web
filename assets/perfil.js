@@ -101,7 +101,8 @@
   }
 
   // ---------- Pantalla (usa los globals de rueda_final.html) ----------
-  var ui = { loaded: false, loading: false, editing: false, busy: false, msg: '', consent: false };
+  // data/pid: lo leído de patients queda aquí, porque rueda_final.html reemplaza state (y state.profile) al terminar de cargar.
+  var ui = { loaded: false, loading: false, editing: false, busy: false, msg: '', consent: false, data: null, pid: null };
   function prof() {
     if (!state.profile) state.profile = { sex: null, tracksCycle: false };
     return state.profile;
@@ -110,21 +111,30 @@
     if (document.getElementById('perfil-css')) return;
     var s = document.createElement('style'); s.id = 'perfil-css'; s.textContent = CSS; document.head.appendChild(s);
   }
-  // Lee de patients los campos que rueda_final.html no carga. Una vez por sesión; en demo, valores de ejemplo.
+  // Copia lo leído al state.profile vigente (puede ser un objeto nuevo si rueda_final.html recargó el estado).
+  function apply() {
+    var p = prof(), d = ui.data;
+    if (!d || p.loadedFor === ui.pid) return;
+    p.birthYear = d.birthYear; p.country = d.country; p.goal = d.goal; p.activity = d.activity; p.training = d.training; p.loadedFor = ui.pid;
+  }
+  // Lee de patients los campos que rueda_final.html no carga. Una vez por persona en sesión; en demo, valores de ejemplo.
   function load() {
-    if (ui.loaded || ui.loading) return;
     var p = prof();
-    if (isDemoMode || !currentPatientId) {
-      if (isDemoMode && p.birthYear == null) { p.birthYear = 1990; p.country = 'CL'; p.goal = 'energia_sueno'; p.activity = '3_4'; p.training = 'competitivo'; }
+    if (isDemoMode) {
+      if (p.birthYear == null) { p.birthYear = 1990; p.country = 'CL'; p.goal = 'energia_sueno'; p.activity = '3_4'; p.training = 'competitivo'; }
       ui.loaded = true; return;
     }
-    ui.loading = true;
-    supabaseClient.from('patients').select('birth_year,country,goal,activity_level,training_style').eq('id', currentPatientId).maybeSingle().then(function (r) {
+    if (!currentPatientId) return; // todavía no se sabe quién es: no marcar como cargado
+    if (ui.pid === currentPatientId && (ui.loaded || ui.loading)) { apply(); return; }
+    var pid = ui.pid = currentPatientId; ui.loaded = false; ui.loading = true; ui.data = null;
+    supabaseClient.from('patients').select('birth_year,country,goal,activity_level,training_style').eq('id', pid).maybeSingle().then(function (r) {
+      if (ui.pid !== pid) return;
       ui.loading = false; ui.loaded = true;
-      if (!r.error && r.data) { p.birthYear = r.data.birth_year; p.country = r.data.country; p.goal = r.data.goal; p.activity = r.data.activity_level; p.training = r.data.training_style; }
-      render();
+      if (!r.error && r.data) ui.data = { birthYear: r.data.birth_year, country: r.data.country, goal: r.data.goal, activity: r.data.activity_level, training: r.data.training_style };
+      else if (r.error) console.warn('perfil: no se pudo leer', r.error.message);
+      apply(); render();
     });
-    supabaseClient.from('health_consent_events').select('action').eq('patient_id', currentPatientId).order('created_at', { ascending: false }).order('id', { ascending: false }).limit(1).then(function (r) {
+    supabaseClient.from('health_consent_events').select('action').eq('patient_id', pid).order('created_at', { ascending: false }).order('id', { ascending: false }).limit(1).then(function (r) {
       var was = ui.consent; ui.consent = !r.error && !!r.data && !!r.data[0] && r.data[0].action === 'accept';
       if (was !== ui.consent) render();
     });
@@ -183,6 +193,7 @@
     ui.busy = false; ui.editing = false;
     var p = prof();
     p.sex = n.sex; p.tracksCycle = tracks; p.birthYear = n.birthYear; p.country = n.country; p.goal = n.goal; p.activity = n.activity; p.training = n.training;
+    if (!isDemoMode) { ui.data = { birthYear: n.birthYear, country: n.country, goal: n.goal, activity: n.activity, training: n.training }; p.loadedFor = ui.pid; }
     saveState(); render();
   }
 
