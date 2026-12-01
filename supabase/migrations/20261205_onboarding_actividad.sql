@@ -1,7 +1,8 @@
 -- Onboarding: pregunta de actividad física (días por semana), sexto dato del perfil. Sin ella, la persona entraba con "Completa tu perfil".
 -- Ejecutar en Supabase > SQL Editor. Idempotente. Requiere 20261204_onboarding.sql.
 -- save_onboarding acepta activity_level (opcional, mismos valores que set_my_profile_v2 y ACTIVITY de perfil.js / onboarding.js).
--- onboarding_step suma el paso 'actividad'. El resto de ambas funciones queda igual que en 20261204.
+-- onboarding_step suma el paso 'actividad'. El resto de ambas funciones queda igual que en 20261204, salvo una corrección:
+-- sin sexo (es opcional) tracks_cycle quedaba null y el guardado fallaba (not null). Ahora queda false.
 
 create or replace function public.onboarding_step(p_step text) returns void
 language plpgsql security definer set search_path = public as $$
@@ -79,7 +80,7 @@ begin
   v_goal := case v_goals[1] when 'dormir' then 'energia_sueno' when 'energia' then 'energia_sueno' when 'grasa' then 'bajar_grasa'
     when 'fuerza' then 'ganar_musculo' when 'estres' then 'estres' when 'deporte' then 'rendimiento' else 'salud_general' end;
   select training_style into v_old_style from public.patients where id = v_patient;
-  update public.patients set sex = coalesce(v_sex, sex, 'no_indica'), tracks_cycle = coalesce(tracks_cycle, false) or coalesce(v_sex, sex) = 'femenino',
+  update public.patients set sex = coalesce(v_sex, sex, 'no_indica'), tracks_cycle = coalesce(tracks_cycle, false) or coalesce(coalesce(v_sex, sex) = 'femenino', false),
     birth_year = v_year, country = v_country, goal = v_goal, training_style = v_style, activity_level = coalesce(v_activity, activity_level)
     where id = v_patient;
   if v_old_style is distinct from v_style then
