@@ -2,21 +2,52 @@
   "version": "0.0.1",
   "configurations": [
     {
+      "name": "sitio-node",
+      "runtimeExecutable": "node",
+      "runtimeArgs": [
+        "-e",
+        "const h=require('http'),fs=require('fs'),p=require('path'),r=process.cwd(),T={'.html':'text/html; charset=utf-8','.js':'text/javascript','.mjs':'text/javascript','.css':'text/css','.svg':'image/svg+xml','.png':'image/png','.jpg':'image/jpeg','.json':'application/json','.webp':'image/webp'};h.createServer((q,s)=>{let u=decodeURIComponent(q.url.split('?')[0]);if(u.endsWith('/'))u+='index.html';const f=p.join(r,u);if(!f.startsWith(r))return s.writeHead(403).end();fs.readFile(f,(e,d)=>{if(e)return s.writeHead(404).end('404');s.writeHead(200,{'Content-Type':T[p.extname(f)]||'application/octet-stream','Cache-Control':'no-store'}).end(d)})}).listen(8770,'127.0.0.1')"
+      ],
+      "port": 8770
+    },
+    {
       "name": "sitio-local",
       "runtimeExecutable": "powershell",
-      "runtimeArgs": ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "C:/Users/diego/AppData/Local/Temp/claude/C--Dev-sobi-sizigialab-web-sobi-sizigialab-web/1790a946-168b-43b9-925e-f7693ae2e046/scratchpad/serve.ps1"],
+      "runtimeArgs": [
+        "-NoProfile",
+        "-ExecutionPolicy",
+        "Bypass",
+        "-File",
+        "C:/Users/diego/AppData/Local/Temp/claude/C--Dev-sobi-sizigialab-web-sobi-sizigialab-web/1790a946-168b-43b9-925e-f7693ae2e046/scratchpad/serve.ps1"
+      ],
       "port": 8765
     },
     {
       "name": "sitio-examenes",
       "runtimeExecutable": "powershell",
-      "runtimeArgs": ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "C:/Users/diego/AppData/Local/Temp/claude/C--Dev-sobi-sizigialab-web-sobi-sizigialab-web/aad7b445-7b5f-4e45-846b-eeb34136953d/scratchpad/serve.ps1", "-Port", "8766"],
+      "runtimeArgs": [
+        "-NoProfile",
+        "-ExecutionPolicy",
+        "Bypass",
+        "-File",
+        "C:/Users/diego/AppData/Local/Temp/claude/C--Dev-sobi-sizigialab-web-sobi-sizigialab-web/aad7b445-7b5f-4e45-846b-eeb34136953d/scratchpad/serve.ps1",
+        "-Port",
+        "8766"
+      ],
       "port": 8766
     },
     {
       "name": "sitio-adjuntos",
       "runtimeExecutable": "powershell",
-      "runtimeArgs": ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "C:/Users/diego/AppData/Local/Temp/claude/C--Dev-sobi-sizigialab-web-sobi-sizigialab-web/3c750c7f-9dc8-4d68-9884-303827087c41/scratchpad/serve.ps1", "-Port", "8767"],
+      "runtimeArgs": [
+        "-NoProfile",
+        "-ExecutionPolicy",
+        "Bypass",
+        "-File",
+        "C:/Users/diego/AppData/Local/Temp/claude/C--Dev-sobi-sizigialab-web-sobi-sizigialab-web/3c750c7f-9dc8-4d68-9884-303827087c41/scratchpad/serve.ps1",
+        "-Port",
+        "8767"
+      ],
       "port": 8767
     }
   ]
