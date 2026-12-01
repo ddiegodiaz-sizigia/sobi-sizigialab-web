@@ -58,12 +58,28 @@
     return { tone: 'gris', word: 'Sin lectura', title: done ? 'Aún faltan datos para calcular tu lectura' : 'Aún no registras hoy', text: done ? 'Se completa con unos días más de registro.' : 'Tu lectura se actualiza en cuanto registras.' };
   }
 
-  // Tercer indicador: dolor si hay lesión abierta, ciclo si lo registra; si no, ánimo (deportivo) o hábitos/estrés (general).
+  // Tercer indicador: dolor si hay lesión abierta, ciclo si lo registra, hábitos si tiene (cualquier registro);
+  // si no, estrés (general) o ánimo (deportivo).
   function thirdMetric(ctx) {
     if (ctx.injuries) return 'dolor';
     if (ctx.cycle) return 'ciclo';
-    if (ctx.mode === 'comun') return ctx.habits ? 'habitos' : 'estres';
-    return 'animo';
+    if (ctx.habits) return 'habitos';
+    return ctx.mode === 'comun' ? 'estres' : 'animo';
+  }
+
+  // % de hábitos cumplidos por día en el registro deportivo (athlete_logs.habits), solo con los hábitos vigentes.
+  // Días sin respuesta de hábitos no cuentan (no registrar no es incumplir).
+  function habitPoints(logs, habits) {
+    habits = habits || [];
+    if (!habits.length) return [];
+    return Object.keys(logs || {}).sort().map(function (iso) {
+      var hb = logs[iso] && logs[iso].habits;
+      if (!hb || typeof hb !== 'object') return null;
+      var asked = habits.filter(function (h) { return Object.prototype.hasOwnProperty.call(hb, h); });
+      if (!asked.length) return null;
+      var done = asked.filter(function (h) { return Number(hb[h]) > 0; }).length;
+      return { iso: iso, value: Math.round(100 * done / asked.length) };
+    }).filter(Boolean);
   }
 
   // "Lo que viene": máximo tres pendientes concretos, cada uno con su destino. in: { unread, meals: {meals, logged}|null, profileMissing }
@@ -76,7 +92,7 @@
     return out.slice(0, 3);
   }
 
-  var core = { SPACES: SPACES, ORDER: ORDER, normalizeNav: normalizeNav, indicator: indicator, reading: reading, thirdMetric: thirdMetric, upcoming: upcoming };
+  var core = { SPACES: SPACES, ORDER: ORDER, normalizeNav: normalizeNav, indicator: indicator, reading: reading, thirdMetric: thirdMetric, habitPoints: habitPoints, upcoming: upcoming };
   if (typeof module !== 'undefined' && module.exports) { module.exports = core; return; }
 
   // ---------- Pantalla ----------
@@ -149,7 +165,7 @@
   function tiles() {
     var t = todayISO(), R = root.SizigiaRegistro, wk = weekly(), age = wk ? 13 : 2, win = wk ? 56 : 14;
     var inj = root.SizigiaLesiones ? root.SizigiaLesiones.openToday() : [], cyc = root.SizigiaPersona && root.SizigiaPersona.tracksCycle();
-    var habits = comun() && R.settings().habits.length > 0, third = thirdMetric({ injuries: inj.length > 0, cycle: cyc, mode: comun() ? 'comun' : 'deportivo', habits: habits });
+    var habitList = R ? R.settings().habits || [] : [], habits = habitList.length > 0, third = thirdMetric({ injuries: inj.length > 0, cycle: cyc, mode: comun() ? 'comun' : 'deportivo', habits: habits });
     var pts = function (m) { return comun() ? R.trendPoints(m) : athletePoints(m); };
     var h = '<div class="v2-tiles">';
     h += tile('Sueño', indicator(pts(comun() ? 'sleep' : 'sleep_hours'), t, { maxAge: age, window: win, dec: true }), 'h', true);
@@ -161,7 +177,7 @@
     } else if (third === 'ciclo') {
       var day = root.SizigiaPersona.cycleDay();
       h += '<div class="v2-tile"><div class="l">Ciclo</div><div class="v">' + (day ? 'Día ' + day : '—') + '</div><div class="s">' + E(day ? 'Según tus registros' : 'Registra tu ciclo para verlo') + '</div></div>';
-    } else if (third === 'habitos') h += tile('Hábitos', indicator(pts('habits'), t, { maxAge: age, window: win, step: 10 }), '%');
+    } else if (third === 'habitos') h += tile('Hábitos', indicator(comun() ? pts('habits') : habitPoints(athleteLogs(), habitList), t, { maxAge: age, window: win, step: 10 }), '%');
     else if (third === 'estres') h += tile('Estrés', indicator(pts('stress'), t, { maxAge: age, window: win }), '/10');
     else h += tile('Ánimo', indicator(pts('mood'), t), '/10');
     return h + '</div>';

@@ -123,7 +123,9 @@ Onboarding de la puerta 2, paquete 2 (rama `feat/onboarding-cuenta`; migración 
 - Hábitos en el registro diario deportivo: `athlete_logs.habits` (jsonb, hábito → 1/0). `registro-diario.js` muestra el paso "Tus hábitos" a quien tenga hábitos en `log_settings`, en cualquier modo. Sin hábitos no se toca la columna.
 - Puerta 2 de `tok.html` → `bienvenida.html` ("Armar mi plan").
 - Probado en transacción: menor de 18, pilares sin consentimiento, pilar fuera de rango, paso inválido y no paciente se rechazan; perfil, 2 hábitos, 3 entradas de bitácora y 1 consentimiento quedan bien; repetir no duplica consentimiento ni hábitos; retirar deja pilares y puntajes en null; anon no ejecuta `save_onboarding`.
-- Falta: el onboarding no pregunta actividad física (días por semana), así que al entrar ve "Completa tu perfil" con 5 de 6 datos; indicador de hábitos en Hoy para el registro deportivo (hoy solo en el general); probar el flujo con un correo real en producción.
+- Actividad física (rama `feat/onboarding-actividad`; migración `20261205_onboarding_actividad.sql`): pantalla "¿Cuántos días a la semana haces actividad física?" después de "¿Cómo entrenas hoy?" (`ACTIVITY`, mismos valores que `perfil.js`). `save_onboarding` guarda `activity_level` (opcional; si falta conserva el anterior), así el perfil queda completo con los 6 datos.
+- Hoy: el tercer indicador es Hábitos (% cumplido vs. promedio de 14 días) si la persona tiene hábitos, en cualquier registro, después de dolor y ciclo. En el deportivo sale de `athlete_logs.habits` (`habitPoints`, solo hábitos vigentes; días sin respuesta no cuentan).
+- Falta: probar el flujo con un correo real en producción.
 
 ## Acceso rápido en tok.html
 Acceso rápido en `tok.html` (en `main`, entró en el PR #29): menú "Ingresar" con Mi perfil y Panel del equipo, recuerda la última usada (`localStorage` `tok_last_app`) y muestra "Ir a mi perfil/mi panel" si hay sesión de Supabase guardada; línea "¿Ya tienes cuenta? Entra directo" bajo el CTA del hero. `assets/tok-ingresar.js` + `tests/tok-ingresar.test.mjs`.
