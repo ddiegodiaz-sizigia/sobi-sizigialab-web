@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Empieza por tu cuenta | Tok — Sizigia Lab</title>
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#2F4A2C">
+<link rel="icon" type="image/svg+xml" href="assets/tok/tok-favicon.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="assets/tok-landing.css">
+<link rel="stylesheet" href="assets/onboarding.css">
+</head>
+<body class="tk ob">
+<main class="ob-shell">
+  <a class="ob-brand" href="tok.html"><img src="assets/tok/tok-lockup-horizontal-sin-bajada.svg" alt="Tok"></a>
+  <div id="ob" aria-live="polite"></div>
+</main>
+<script src="assets/perfil.js"></script>
+<script src="assets/plan.js"></script>
+<script src="assets/rueda-inicial.js"></script>
+<script src="assets/onboarding.js"></script>
+<script>
+  TokOnboarding.mount(document.getElementById('ob'), { demo: /[?&]demo=1\b/.test(location.search) });
+</script>
+</body>
+</html>
