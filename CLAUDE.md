@@ -134,6 +134,13 @@ Referencia: app chilena Gymly (gymly.cl), probada por Diego el 01-12. Doc para e
 - Regla de cobro a copiar: las personas que llegan por una organización no cuentan en el plan del profesional.
 - Límite clínico: planes, pautas y respuestas del chat son educación y hábitos, nunca indicación médica. Manuel define qué temas el chat no responde.
 
+Onboarding de la puerta 2, paquete 1 (rama `feat/onboarding`, sin migración; solo demo):
+- `bienvenida.html` + `assets/onboarding.js` (pasos, `localStorage` `tok_onb` 7 días, payload) + `assets/onboarding.css` + `assets/rueda-inicial.js` (radar SVG nuevo) + `assets/plan.js` (`buildStarterPlan`, `PROGRAMS` vacío). Pruebas: `tests/onboarding.test.mjs`, `tests/plan.test.mjs`, `tests/rueda-inicial.test.mjs`.
+- Orden: objetivos (hasta 3) → tiempo → "¿Cómo entrenas hoy?" (`training_style`, mismos valores que `perfil.js`) → qué tiene → año, país y sexo opcional (menor de 18 = cierre) → consentimiento de salud aparte (`salud-v0-borrador`) → 6 pilares 1–5 → rueda → "armando tu plan" → plan → cuenta con código de 8 dígitos en la misma pestaña.
+- Decisiones de Diego (01-12): sin consentimiento, plan según el objetivo 1 (`GOALS[].pillars`); retirar el consentimiento borra los pilares; contador anónimo de abandono por pantalla (va en el paquete 2); hábitos con versión corta de 40 caracteres o menos (`PILLARS[].short`) para cargarlos al registro diario.
+- `PUBLICO = false` en `onboarding.js`: fuera de `?demo=1` la pantalla de cuenta es "Vista previa". `tok.html` todavía no enlaza aquí.
+- Paquete 2 (pendiente): migración con `onboarding_responses` (solo la persona lee), `health_consent_events` (versionado, retirable, borra pilares), `save_onboarding` (rechaza pilares sin consentimiento y menores de 18; escribe perfil y `training_style`; carga los 2 hábitos con `set_log_settings`), contador anónimo; `signInWithOtp` + `verifyOtp` + `create_my_bitacora` en `bienvenida.html`; puerta 2 de `tok.html` → `bienvenida.html`. Se publica con el OK de Manuel (textos, anclas, hábitos, reglas) y del abogado (consentimiento).
+
 ## Módulos por construir (en este orden)
 Cada uno: `assets/<modulo>.js` + migración con RLS + `tests/<modulo>.test.mjs` + pestaña en la app de la persona vía hook mínimo. Sirven a coach con clientes comunes, a Manuel y al deportista.
 1. ~~**Lesiones y rehabilitación**~~ (hecho, ver arriba; viene de Matías Lacroix): historial por lesión (fecha, zona, EVA, tratante, estado, alta, notas), dolor diario enlazado a la lesión abierta, cada cambio genera entrada en `journal_entries` (kind 'lesion'). Scope de permiso: `lesiones`.
