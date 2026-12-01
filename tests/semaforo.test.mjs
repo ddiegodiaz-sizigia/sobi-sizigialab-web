@@ -1,7 +1,7 @@
 import { createRequire } from 'node:module'; import assert from 'node:assert/strict';
 const S = createRequire(import.meta.url)('../assets/semaforo.js');
 const d = n => { const x = new Date(); x.setDate(x.getDate() - n); return x.getFullYear() + '-' + String(x.getMonth() + 1).padStart(2, '0') + '-' + String(x.getDate()).padStart(2, '0'); };
-const logs = []; for (let i = 0; i < 30; i++) logs.push({ log_date: d(i), sleep_hours: 7.4, fatigue: 3, mood: 7, pain_level: 1, trained: true, session_rpe: 6, session_minutes: 60 });
+const logs = []; for (let i = 0; i < 30; i++) logs.push({ log_date: d(i), sleep_hours: 7.4, fatigue: 3, mood: 7, pain_level: 1, stress: 4, trained: true, session_rpe: 6, session_minutes: 60 });
 const r = S.computeSemaforo(logs);
 assert.equal(r.level, 'verde'); assert.match(r.why, /^Verde porque/); assert.match(r.why, /no que esté sana/);
 assert.ok(r.checks.every(c => c.status === 'ok'));
@@ -9,6 +9,20 @@ const y = S.computeSemaforo([{ ...logs[0], sleep_hours: 5.2 }, ...logs.slice(1)]
 assert.equal(y.level, 'amarillo'); assert.match(y.why, /^Amarillo porque sueño de anoche 5,2 h/);
 assert.equal(S.computeSemaforo([]).level, 'gris');
 const few = S.computeSemaforo(logs.slice(0, 3)); assert.equal(few.checks.find(c => c.key === 'carga').status, 'nodata');
+
+// Registro único, dos mundos: el estrés cuenta en los dos; el público general no tiene reglas de carga
+assert.equal(r.world, 'deportista');
+const st = S.computeSemaforo([{ ...logs[0], stress: 9 }, ...logs.slice(1)]);
+assert.equal(st.level, 'amarillo'); assert.match(st.reasons[0].text, /^Estrés 9\/10/);
+assert.equal(S.computeSemaforo([{ ...logs[0], stress: 9 }, ...logs.slice(1)], { world: 'general' }).level, 'amarillo');
+assert.equal(S.computeSemaforo([{ ...logs[0], stress: null }, ...logs.slice(1)]).checks.find(c => c.key === 'estres').status, 'nodata');
+// Salto de carga: amarillo para el deportista, nada para el público general
+const spike = logs.map((l, i) => i < 7 ? { ...l, session_minutes: 200 } : l);
+assert.equal(S.computeSemaforo(spike).level, 'amarillo'); assert.match(S.computeSemaforo(spike).why, /carga/);
+const g = S.computeSemaforo(spike, { world: 'general' });
+assert.equal(g.level, 'verde'); assert.equal(g.world, 'general'); assert.ok(!g.checks.some(c => c.key === 'carga'));
+// El dolor alto sigue siendo rojo para todos
+assert.equal(S.computeSemaforo([{ ...logs[0], pain_level: 8 }, ...logs.slice(1)], { world: 'general' }).level, 'rojo');
 
 // Registro general (persona común): sin rojo, reglas visibles, diario o semanal
 const W = (n, o) => ({ period: 'dia', log_date: d(n), energy: 7, sleep_hours: 7.5, sleep_quality: 7, stress: 4, habits: {}, ...o });

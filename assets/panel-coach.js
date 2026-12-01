@@ -47,11 +47,17 @@
     return r ? r.text.replace(/\.$/, '') : '';
   }
 
+  // "¿Cómo entrenas hoy?" (patients.training_style). Mismo listado que TRAINING en assets/perfil.js.
+  var TRAINING = [['competitivo', 'Compite o entrena con plan y entrenador'], ['salud', 'Entrena por su cuenta, por salud'], ['poco', 'Entrena poco o nada']];
+  function worldOf(t) { return t === 'salud' || t === 'poco' ? 'general' : 'deportista'; }
+  function trainingText(t) { for (var i = 0; i < TRAINING.length; i++) if (TRAINING[i][0] === t) return TRAINING[i][1]; return 'Sin responder (se trata como deportista)'; }
+
   // Una fila del panel a partir de una fila de coach_feed_v2().
   function buildRow(p, today) {
     var comun = p.mode === 'comun', freq = comun ? (p.frequency === 'semanal' ? 'semanal' : 'diaria') : 'diaria';
     var habits = Array.isArray(p.habits) ? p.habits : [];
-    var sem = comun ? S.computeSemaforoComun(p.wellness || [], freq) : S.computeSemaforo(p.athlete || []);
+    var training = p.training_style || null, world = worldOf(training);
+    var sem = comun ? S.computeSemaforoComun(p.wellness || [], freq) : S.computeSemaforo(p.athlete || [], { world: world });
     var ad = adherenceFor({ mode: p.mode, frequency: freq, athlete: p.athlete, wellness: p.wellness }, today);
     var last = sem.last ? sem.last.log_date : null, cd = contactDate(p.last_contact), pending = [];
     if ((sem.level === 'rojo' || sem.level === 'amarillo') && !(cd && last && cd >= last))
@@ -62,7 +68,7 @@
       pending.push({ key: 'constancia', template: 'constancia', text: 'Constancia baja: ' + ad.done + '/' + ad.expected });
     if (comun && !habits.length) pending.push({ key: 'sin_habitos', template: 'habitos', text: 'Sin hábitos definidos' });
     return {
-      id: p.patient_id, name: p.patient_name || '', mode: comun ? 'comun' : 'deportivo', frequency: freq, habits: habits,
+      id: p.patient_id, name: p.patient_name || '', mode: comun ? 'comun' : 'deportivo', frequency: freq, habits: habits, training: training, world: world,
       sem: sem, level: sem.level, adherence: ad, last: last, contact: p.last_contact || null, contactDate: cd, pending: pending,
       habitStats: comun ? R.habitStats(p.wellness || [], habits, freq, today).filter(function (x) { return x.pct != null; }) : [],
       raw: p
@@ -77,12 +83,13 @@
   function buildRows(feed, today) { return sortRows((feed || []).map(function (p) { return buildRow(p, today); })); }
 
   function norm(s) { return String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, ''); }
-  // f: { level: 'todos'|color, mode: 'todos'|'deportivo'|'comun', pending: bool, q: texto }
+  // f: { level: 'todos'|color, mode: 'todos'|'deportivo'|'comun', world: 'todos'|'deportista'|'general', pending: bool, q: texto }
   function filterRows(rows, f) {
     f = f || {};
     var q = norm(f.q).trim();
     return rows.filter(function (r) {
       return (!f.level || f.level === 'todos' || r.level === f.level) && (!f.mode || f.mode === 'todos' || r.mode === f.mode) &&
+        (!f.world || f.world === 'todos' || r.world === f.world) &&
         (!f.pending || r.pending.length > 0) && (!q || norm(r.name).indexOf(q) >= 0);
     });
   }
@@ -146,7 +153,7 @@
       p(1, 'Martín Soto', { athlete: ath({ from: 0, to: 29 }, { pain_level: 7, pain_zone: 'Rodilla derecha' }) }),
       p(2, 'Valentina Rojas', { athlete: ath({ from: 0, to: 29 }, { sleep_hours: 5.2 }) }),
       p(3, 'Joaquín Fuentes', { athlete: ath({ from: 1, to: 29 }, { fatigue: 8 }), last_contact: { at: ago(0), template: 'alerta' } }),
-      p(4, 'Camila Herrera', { athlete: ath({ from: 0, to: 29 }) }),
+      p(4, 'Camila Herrera', { training_style: 'salud', athlete: ath({ from: 0, to: 29 }) }),
       p(5, 'Benjamín Soto', { athlete: ath({ from: 5, to: 29 }) }),
       p(6, 'Antonia Muñoz', { athlete: ath({ from: 0, to: 20, skip: 0.6 }) }),
       p(7, 'Sofía Contreras', { mode: 'comun', habits: hab, wellness: well('diaria', { from: 0, to: 40, habits: hab }, { energy: 3 }) }),
@@ -161,13 +168,14 @@
   }
 
   var core = { TEMPLATES: TEMPLATES, LOW_ADHERENCE: LOW_ADHERENCE, GRAY_RECONTACT_DAYS: GRAY_RECONTACT_DAYS, localISO: localISO,
+    TRAINING: TRAINING, worldOf: worldOf, trainingText: trainingText,
     adherenceFor: adherenceFor, alertText: alertText, buildRow: buildRow, buildRows: buildRows, sortRows: sortRows, filterRows: filterRows,
     summary: summary, message: message, waLink: waLink, firstName: firstName, demoFeed: demoFeed };
   if (node) { module.exports = core; return; }
 
   // ---------- Pantalla ----------
   var ui = { el: null, sb: null, demo: false, email: '', link: '', rows: [], f: { level: 'todos', mode: 'todos', pending: false, q: '' },
-    open: null, tpl: {}, cfg: null, cfgMsg: '', busy: false, flash: '' };
+    open: null, tpl: {}, cfg: null, tr: null, cfgMsg: '', busy: false, flash: '' };
   var E = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
   var css = '.pc-sum{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}.pc-chip{border:1px solid var(--line);background:#fff;border-radius:999px;padding:6px 12px;font-size:13px;cursor:pointer;font-family:inherit;display:inline-flex;align-items:center;gap:6px}' +
     '.pc-chip.on{border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}.pc-chip b{font-size:14px}.pc-chip .dot{margin:0}' +
@@ -185,7 +193,8 @@
     '@media (max-width:560px){.pc-body{padding-left:14px}.pc-head{padding:10px 12px}}';
 
   function labelFor(r) { return r.mode === 'comun' ? SEM_LABEL_COMUN[r.level] : SEM_LABEL[r.level]; }
-  function modeText(r) { return r.mode === 'comun' ? 'General ' + (r.frequency === 'semanal' ? 'semanal' : 'diario') : 'Deportivo'; }
+  // Registro único: se muestra el mundo. 'comun' queda solo para quienes ya usaban el registro general anterior.
+  function modeText(r) { return r.mode === 'comun' ? 'Registro general ' + (r.frequency === 'semanal' ? 'semanal' : 'diario') : r.world === 'general' ? 'Público general' : 'Deportista'; }
   function row(id) { return ui.rows.filter(function (r) { return r.id === id; })[0]; }
   function today() { return localISO(new Date()); }
 
@@ -200,7 +209,9 @@
     // Bandeja de mensajes del equipo (assets/caso.js): personas con mensajes sin leer, sin contenido.
     if (root.SizigiaCaso) h += root.SizigiaCaso.inboxHTML();
     h += '<div class="pc-fil"><input type="search" id="pc_q" placeholder="Buscar por nombre" value="' + E(f.q) + '" oninput="SizigiaCoach.setQ(this.value)">' +
-      (R && R.selectorOn && !R.selectorOn() ? '' : '<select onchange="SizigiaCoach.setMode(this.value)">' + [['todos', 'Todos los registros'], ['deportivo', 'Deportivo'], ['comun', 'General']].map(function (o) { return '<option value="' + o[0] + '"' + (f.mode === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select>') + '</div>';
+      (R && R.selectorOn && !R.selectorOn()
+        ? '<select onchange="SizigiaCoach.setWorld(this.value)">' + [['todos', 'Deportistas y público general'], ['deportista', 'Deportistas'], ['general', 'Público general']].map(function (o) { return '<option value="' + o[0] + '"' + ((f.world || 'todos') === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select>'
+        : '<select onchange="SizigiaCoach.setMode(this.value)">' + [['todos', 'Todos los registros'], ['deportivo', 'Deportivo'], ['comun', 'General']].map(function (o) { return '<option value="' + o[0] + '"' + (f.mode === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select>') + '</div>';
     return h;
   }
 
@@ -227,7 +238,7 @@
   }
 
   function cfgHTML(r) {
-    if (R && R.selectorOn && !R.selectorOn()) return ''; // tipo de registro desactivado por ahora (ver registro-comun.js)
+    if (R && R.selectorOn && !R.selectorOn()) return trainingHTML(r); // tipo de registro desactivado por ahora (ver registro-comun.js)
     var h = '<div class="pc-sec"><h4>Registro</h4>';
     if (!ui.cfg || ui.cfg.id !== r.id) {
       return h + '<div class="pc-small">' + E(modeText(r)) + (r.mode === 'comun' ? ' · ' + (r.habits.length ? 'hábitos: ' + E(r.habits.join(', ')) : 'sin hábitos definidos') : ' · sueño, fatiga, ánimo, dolor y carga') +
@@ -247,10 +258,34 @@
     return h + '<div class="pc-acts"><button class="btn primary"' + (ui.busy ? ' disabled' : '') + ' onclick="SizigiaCoach.saveCfg()">' + (ui.busy ? 'Guardando…' : 'Guardar registro') + '</button><button class="btn" onclick="SizigiaCoach.closeCfg()">Cancelar</button></div></div>';
   }
 
+  // Cómo entrena: lo responde la persona en su perfil; el coach lo puede corregir (set_training_style, queda en la bitácora).
+  function trainingHTML(r) {
+    var h = '<div class="pc-sec"><h4>Cómo entrena</h4>';
+    if (!ui.tr || ui.tr.id !== r.id) {
+      return h + '<div class="pc-small">' + E(trainingText(r.training)) + ' · semáforo ' + (r.world === 'general' ? 'general (sin reglas de carga)' : 'deportivo (incluye carga)') +
+        '</div><div class="pc-acts"><button class="btn" onclick="SizigiaCoach.openTraining(\'' + E(r.id) + '\')">Corregir</button></div></div>';
+    }
+    h += TRAINING.map(function (o) { return '<label class="pc-opt"><input type="radio" name="pc_tr" value="' + o[0] + '"' + (ui.tr.value === o[0] ? ' checked' : '') + ' onchange="SizigiaCoach.setTraining(this.value)"><span>' + E(o[1]) + '</span></label>'; }).join('');
+    if (ui.cfgMsg) h += '<div class="pc-err">' + E(ui.cfgMsg) + '</div>';
+    h += '<div class="pc-small" style="margin-top:6px">"Compite o entrena con plan" usa el semáforo deportivo, que suma las reglas de carga. El cambio queda en la hoja de vida de la persona con tu nombre.</div>';
+    return h + '<div class="pc-acts"><button class="btn primary"' + (ui.busy || !ui.tr.value ? ' disabled' : '') + ' onclick="SizigiaCoach.saveTraining()">' + (ui.busy ? 'Guardando…' : 'Guardar') + '</button><button class="btn" onclick="SizigiaCoach.closeTraining()">Cancelar</button></div></div>';
+  }
+  async function saveTraining() {
+    var t = ui.tr, r = t && row(t.id);
+    if (!r || !t.value) return;
+    if (t.value === r.training) { ui.tr = null; return renderList(); }
+    ui.busy = true; ui.cfgMsg = ''; renderList();
+    if (!ui.demo) {
+      var res = await ui.sb.rpc('set_training_style', { p_patient: r.id, p_training_style: t.value });
+      if (res.error) { console.warn('set_training_style', res.error); ui.busy = false; ui.cfgMsg = 'No se pudo guardar. ¿Sigue vigente su permiso? Reintenta en un momento.'; return renderList(); }
+    }
+    r.raw.training_style = t.value; rebuild(r.id); ui.tr = null; ui.busy = false; ui.flash = 'Cómo entrena: ' + trainingText(t.value).toLowerCase() + '.'; render();
+  }
+
   function bodyHTML(r) {
     var s = r.sem, h = '<div class="pc-body"><div class="pc-sec"><h4>' + E(labelFor(r)) + '</h4>';
     h += s.reasons.length ? s.reasons.map(function (x) { return '<div class="reason"><span class="dot ' + x.level + '"></span>' + E(x.text) + '</div>'; }).join('') : '<div class="reason" style="color:var(--muted)">Sin alertas en el último registro.</div>';
-    h += semChecksHTML(s.checks || [], s.why || '', E) + '<div class="src">Fuente: registro ' + (r.mode === 'comun' ? 'general ' + (r.frequency === 'semanal' ? 'semanal' : 'diario') : 'deportivo') + ' autoinformado. ' + E(r.adherence.text) + '.</div></div>';
+    h += semChecksHTML(s.checks || [], s.why || '', E) + '<div class="src">Fuente: registro ' + (r.mode === 'comun' ? 'general ' + (r.frequency === 'semanal' ? 'semanal' : 'diario') : 'diario') + ' autoinformado' + (r.mode === 'comun' ? '' : r.world === 'general' ? ', semáforo de público general (sin reglas de carga)' : ', semáforo deportivo') + '. ' + E(r.adherence.text) + '.</div></div>';
     if (r.habitStats.length) h += '<div class="pc-sec"><h4>Hábitos, últimas 4 semanas</h4><div class="pc-small">' + r.habitStats.map(function (x) {
       return '<div><span class="pc-bar" style="width:' + Math.max(4, x.pct * 0.8) + 'px"></span>' + E(x.habit) + ': ' + x.pct + ' %</div>';
     }).join('') + '</div></div>';
@@ -322,6 +357,11 @@
     setLevel: function (lv) { ui.f.level = ui.f.level === lv ? 'todos' : lv; render(); },
     togglePending: function () { ui.f.pending = !ui.f.pending; render(); },
     setMode: function (m) { ui.f.mode = m; renderList(); },
+    setWorld: function (w) { ui.f.world = w; renderList(); },
+    openTraining: function (id) { var r = row(id); ui.tr = { id: id, value: r.training }; ui.cfgMsg = ''; ui.flash = ''; renderList(); },
+    setTraining: function (v) { ui.tr.value = v; renderList(); },
+    closeTraining: function () { ui.tr = null; ui.cfgMsg = ''; renderList(); },
+    saveTraining: saveTraining,
     setQ: function (q) { ui.f.q = q; renderList(); },
     setTpl: function (id, k) { ui.tpl[id] = k; ui.flash = ''; renderList(); },
     openCfg: function (id) { var r = row(id); ui.cfg = { id: id, mode: r.mode, frequency: r.frequency, habits: r.habits.length ? r.habits.slice() : R.SUGGESTED.slice(0, 3) }; ui.cfgMsg = ''; ui.flash = ''; renderList(); },

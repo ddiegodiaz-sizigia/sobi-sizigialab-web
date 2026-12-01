@@ -74,3 +74,15 @@ assert.equal(demo.length, 14);
 for (const lv of ['rojo', 'amarillo', 'gris', 'verde']) assert.ok(demo.some(r => r.level === lv), 'demo sin ' + lv);
 assert.ok(demo.some(r => r.contactDate && !r.pending.length));
 console.log('panel-coach ok');
+
+// Dos mundos: training_style decide el semáforo y el filtro
+const spikeAth = ath(30).map((l, i) => i < 7 ? { ...l, session_minutes: 200 } : l);
+const dep = C.buildRow(p('Dep', { training_style: 'competitivo', athlete: spikeAth }), today);
+const pub = C.buildRow(p('Pub', { training_style: 'salud', athlete: spikeAth }), today);
+const none = C.buildRow(p('Sin', { athlete: spikeAth }), today);
+assert.equal(dep.world, 'deportista'); assert.equal(dep.level, 'amarillo');
+assert.equal(pub.world, 'general'); assert.equal(pub.level, 'verde');
+assert.equal(none.world, 'deportista', 'sin responder = deportista'); assert.equal(none.training, null);
+assert.deepEqual(C.filterRows([dep, pub, none], { world: 'general' }).map(r => r.name), ['Pub']);
+assert.deepEqual(C.filterRows([dep, pub, none], { world: 'deportista' }).map(r => r.name), ['Dep', 'Sin']);
+assert.match(C.trainingText(null), /Sin responder/);

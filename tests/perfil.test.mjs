@@ -2,7 +2,7 @@ import { createRequire } from 'node:module'; import assert from 'node:assert/str
 import { readFileSync } from 'node:fs';
 const P = createRequire(import.meta.url)('../assets/perfil.js');
 const now = new Date('2026-11-29T12:00:00');
-const ok = { birthYear: 1988, sex: 'masculino', country: 'CL', goal: 'rendimiento', activity: '3_4' };
+const ok = { birthYear: 1988, sex: 'masculino', country: 'CL', goal: 'rendimiento', activity: '3_4', training: 'competitivo' };
 
 // Perfil completo y cada campo obligatorio
 assert.equal(P.validate(ok, now), '');
@@ -57,3 +57,10 @@ P.ACTIVITY.forEach(a => assert.ok(sql.includes("'" + a[0] + "'"), a[0]));
 P.SEXES.forEach(s => assert.ok(sql.includes("'" + s[0] + "'"), s[0]));
 assert.ok(sql.includes('p_birth_year < ' + P.MIN_YEAR));
 console.log('perfil: ok');
+
+// ¿Cómo entrenas hoy? Obligatorio; define el mundo del semáforo (sin dato = deportista)
+assert.match(P.validate({ ...ok, training: '' }, now), /entrenas/);
+assert.match(P.validate({ ...ok, training: 'elite' }, now), /entrenas/);
+assert.equal(P.friendlyError('entrenamiento invalido'), 'Elige cómo entrenas hoy.');
+assert.equal(P.world('competitivo'), 'deportista'); assert.equal(P.world('salud'), 'general'); assert.equal(P.world('poco'), 'general'); assert.equal(P.world(null), 'deportista');
+assert.match(P.form({}, {}), /pf_training/); assert.match(P.summary(ok), /Compito o entreno con un plan/);
