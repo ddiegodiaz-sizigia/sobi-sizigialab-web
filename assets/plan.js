@@ -2,7 +2,7 @@
    buildStarterPlan(answers) → 1 hábito por cada uno de los 2 pilares más bajos, 4 semanas.
    Sin pilares (no aceptó el consentimiento o los saltó): plan según el objetivo 1.
    Textos, anclas y reglas: propuestas del doc "Tok: lo que necesitamos de Manuel" (PROVISORIAS hasta que Manuel valide).
-   PROGRAMS: enchufe para los 3 programas base firmados por Manuel (vacío por ahora). */
+   Los 3 programas base viven en assets/programas.js (TokProgramas), apagados hasta la firma de Manuel. */
 (function (root) {
   var VERSION = 'plan-v0-borrador';
   var WEEKS = 4;
@@ -42,8 +42,6 @@
     { id: 'envejecer', label: 'Envejecer mejor (40+)', pillars: ['movimiento', 'nutricion'] },
     { id: 'examen', label: 'Entender un examen alterado', pillars: ['nutricion', 'movimiento'], refer: true }
   ];
-
-  var PROGRAMS = []; // { id, title, by, weeks, forGoals: [...], forPillars: [...] } — después
 
   function pillar(id) { for (var i = 0; i < PILLARS.length; i++) if (PILLARS[i].id === id) return PILLARS[i]; return null; }
   function goal(id) { for (var i = 0; i < GOALS.length; i++) if (GOALS[i].id === id) return GOALS[i]; return null; }
@@ -100,7 +98,7 @@
     return 'Partimos por tus 2 pilares más bajos: ' + joinNames(names) + '.';
   }
 
-  var api = { VERSION: VERSION, WEEKS: WEEKS, SIGNED_BY: SIGNED_BY, DISCLAIMER: DISCLAIMER, PILLARS: PILLARS, GOALS: GOALS, PROGRAMS: PROGRAMS,
+  var api = { VERSION: VERSION, WEEKS: WEEKS, SIGNED_BY: SIGNED_BY, DISCLAIMER: DISCLAIMER, PILLARS: PILLARS, GOALS: GOALS,
     pillar: pillar, goal: goal, joinNames: joinNames, goalOrder: goalOrder, buildStarterPlan: buildStarterPlan, intro: intro };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.TokPlan = api;

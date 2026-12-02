@@ -199,6 +199,7 @@
     h += done
       ? '<div class="v2-done"><span>Ya registraste ' + (weekly() ? 'esta semana' : 'hoy') + '.</span><button class="btn small" onclick="SizigiaDiario.open()">Editar</button></div>'
       : '<button class="v2-cta" onclick="SizigiaDiario.open()">Registrar mi ' + what + '<small>Menos de 30 segundos</small></button>';
+    h += programas();
     h += tiles();
     h += '<button class="v2-link" onclick="SizigiaHoy.go(\'historia\',\'tendencias\')">Ver mis tendencias →</button>';
     var next = upcoming({ invite: root.SizigiaEquipo && root.SizigiaEquipo.pendingInvite ? root.SizigiaEquipo.pendingInvite() : null, unread: unread(), meals: root.SizigiaNutricion ? root.SizigiaNutricion.todaySummary() : null, profileMissing: root.SizigiaPerfil ? root.SizigiaPerfil.missing() : !!(state.profile && !state.profile.sex) });
@@ -206,6 +207,18 @@
       return '<button type="button" onclick="SizigiaHoy.go(\'' + x.space + '\',\'' + x.sub + '\')"><span>' + E(x.text) + '</span><span aria-hidden="true">›</span></button>';
     }).join('') + '</div>';
     return h;
+  }
+  // Programas base (assets/programas.js): se cargan desde aquí para no sumar código a rueda_final.html (regla 2).
+  var pgLoading = false;
+  function loadScript(src, done) { var s = document.createElement('script'); s.src = src; s.onload = done; s.onerror = function () { pgLoading = false; }; document.head.appendChild(s); }
+  function programas() {
+    if (root.TokProgramas) { try { return root.TokProgramas.hoyCard(); } catch (e) { console.warn('programas', e); return ''; } }
+    if (!pgLoading) {
+      pgLoading = true;
+      var then = function () { loadScript('assets/programas.js', function () { render(); }); };
+      if (root.TokPlan) then(); else loadScript('assets/plan.js', then);
+    }
+    return '';
   }
   // Mensajes del equipo sin leer (my_case_unread, sin contenido ni registro de acceso). Se pide una vez por sesión.
   var unreadState = { n: null, loading: false };
