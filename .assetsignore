@@ -13,3 +13,4 @@ supabase
 *.md
 *.sql
 *.mjs
+worker
