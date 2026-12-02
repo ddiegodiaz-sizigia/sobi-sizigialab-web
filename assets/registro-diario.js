@@ -213,7 +213,8 @@
     }
     if (step === 'habitos') return ctx.habits.map(function (hb, k) {
       var v = a.habits[hb];
-      return '<div class="rd-hab"><span>' + E(hb) + '</span>' + (weekly
+      var hint = root.TokProgramas && root.TokProgramas.hint ? root.TokProgramas.hint(hb) : ''; // programa activo: qué toca esta semana
+      return '<div class="rd-hab"><span>' + E(hb) + (hint ? '<small style="display:block;color:var(--muted);font-size:13px">' + E(hint) + '</small>' : '') + '</span>' + (weekly
         ? '<div class="rd-step"><button type="button" onclick="SizigiaDiario.habit(' + k + ',-1)">−</button><b style="font-size:20px;min-width:70px">' + v + (v === 1 ? ' día' : ' días') + '</b><button type="button" onclick="SizigiaDiario.habit(' + k + ',1)">+</button></div>'
         : '<div class="rd-row"><button type="button" class="rd-opt' + (v === 1 ? ' on' : '') + '" onclick="SizigiaDiario.habit(' + k + ',1)">Hecho</button><button type="button" class="rd-opt' + (v === 0 ? ' on' : '') + '" onclick="SizigiaDiario.habit(' + k + ',0)">No</button></div>') + '</div>';
     }).join('');

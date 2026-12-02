@@ -7,7 +7,7 @@ assert.equal(P.GOALS.length, 8);
 P.PILLARS.forEach(p => { assert.ok(p.short.length >= 2 && p.short.length <= 40, p.short); assert.ok(p.lo && p.hi && p.habit && p.q, p.id); });
 assert.equal(new Set(P.PILLARS.map(p => p.short.toLowerCase())).size, 6);
 P.GOALS.forEach(g => g.pillars.forEach(id => assert.ok(P.pillar(id), g.id + ' → ' + id)));
-assert.deepEqual(P.PROGRAMS, []);
+assert.equal(P.PROGRAMS, undefined); // los programas están en programas.js
 
 const all = (o) => Object.assign({ sueno: 3, movimiento: 3, nutricion: 3, estres: 3, relaciones: 3, sustancias: 3 }, o);
 

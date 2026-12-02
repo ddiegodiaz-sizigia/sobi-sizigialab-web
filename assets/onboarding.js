@@ -18,6 +18,8 @@
 
   var Plan = root.TokPlan || (typeof require === 'function' ? require('./plan.js') : null);
   var Rueda = root.TokRueda || (typeof require === 'function' ? require('./rueda-inicial.js') : null);
+  // Programas base (opcionales): sin firma de Manuel solo aparecen en ?demo=1.
+  var Programs = root.TokProgramas || (typeof require === 'function' ? require('./programas.js') : null);
 
   var MINUTES = [[10, '10 min'], [20, '20 min'], [30, '30 min'], [45, '45 min o más']];
   // Mismos valores y textos que perfil.js (TRAINING): definen el mundo del semáforo.
@@ -115,7 +117,42 @@
     return { version: STATE_V, goals: s.goals.slice(0, MAX_GOALS), minutes: s.minutes, training_style: s.style, activity_level: s.activity || null, has: s.has.slice(),
       birth_year: s.birthYear, country: s.country, sex: s.sex || null,
       consent: consentOk(s) ? { version: s.consent.version, accepted_at: s.consent.at } : null,
-      pillars: consentOk(s) ? s.pillars : null, plan: plan(s) };
+      pillars: consentOk(s) ? s.pillars : null, plan: plan(s), program: s.program && s.program.id ? { id: s.program.id, ack: !!s.program.ack } : null };
+  }
+
+  // Programas que puede ver esta persona y el recomendado (objetivo 1, pilares más bajos, edad).
+  function programs(s, ctx) {
+    var list = Programs ? Programs.visible({ demo: !!(ctx && ctx.demo) }) : [];
+    var rec = list.length ? Programs.recommend({ goals: s.goals, pillars: consentOk(s) ? s.pillars : {}, birthYear: s.birthYear, now: ctx && ctx.now }, list) : null;
+    return { list: list, rec: rec };
+  }
+  // Elegir un programa: el que pide "Antes de partir" necesita la confirmación (ack).
+  function pickProgram(s, id, ack) {
+    var p = Programs && Programs.program(id);
+    if (!p) return { program: null, needsAck: false };
+    if (p.before && !ack) return { program: s.program || null, needsAck: true };
+    return { program: { id: id, ack: !!ack }, needsAck: false };
+  }
+
+  function programHTML(s, ctx) {
+    var pg = programs(s, ctx); if (!pg.list.length) return '';
+    var chosen = s.program && s.program.id, shown = pg.list.filter(function (p) { return p.id === pg.rec || p.id === chosen || ctx.pgOthers; });
+    if (!shown.length) shown = pg.list.slice(0, 1);
+    shown.sort(function (x, y) { return (y.id === pg.rec) - (x.id === pg.rec); });
+    var h = '<div class="ob-prog"><h2>¿Le sumas un programa?</h2><p>Opcional. Sube un paso por semana y lo marcas en tu registro diario.</p>';
+    h += shown.map(function (p) {
+      var on = chosen === p.id;
+      var x = '<div class="ob-habit ob-pg' + (on ? ' on' : '') + '"><div class="ob-habit-top"><span class="ob-tag">' + (p.id === pg.rec ? 'Te recomendamos' : 'Programa') + '</span><span class="ob-meta">' + p.weeks + ' semanas</span></div>' +
+        '<p>' + E(p.title) + '</p><small>' + E(p.forWho) + '</small><ol>' + p.steps.map(function (st) { return '<li>' + E(st.title) + '</li>'; }).join('') + '</ol>';
+      if (on) x += '<small>Mientras dure, reemplaza tu hábito de ' + E(Plan.pillar(p.pillar).label.toLowerCase()) + ' en el registro.</small>';
+      if (ctx.pgAck === p.id) x += '<div class="ob-before"><b>Antes de partir</b><ul>' + p.before.map(function (b) { return '<li>' + E(b) + '</li>'; }).join('') + '</ul>' + E(p.beforeText) +
+        '<div class="ob-pbtns"><button type="button" class="ob-pbtn on" data-act="pg-ack" data-val="' + p.id + '">No tengo ninguna: sumar</button><button type="button" class="ob-pbtn" data-act="pg-decline" data-val="' + p.id + '">Tengo alguna</button></div></div>';
+      else if (ctx.pgDeclined === p.id) x += '<div class="ob-before"><b>' + E(p.beforeText) + '</b> Tu plan de hábitos sigue igual.</div>';
+      else x += '<div class="ob-pbtns"><button type="button" class="ob-pbtn' + (on ? '' : ' on') + '" data-act="' + (on ? 'pg-off' : 'pg-on') + '" data-val="' + p.id + '">' + (on ? 'Quitar' : 'Sumar este programa') + '</button></div>';
+      return x + '<p class="' + (p.signed ? 'ob-psign' : 'ob-pdraft') + '">' + E(Programs.signature(p)) + '</p></div>';
+    }).join('');
+    if (!ctx.pgOthers && pg.list.length > shown.length) h += '<button type="button" class="ob-skip" data-act="pg-others">Ver otros programas</button>';
+    return h + '</div>';
   }
 
   /* ---------- Pantallas ---------- */
@@ -184,12 +221,14 @@
             '<p>' + E(f.habit) + '</p><small>En tu registro diario: “' + E(f.short) + '”</small></div>';
         }).join('') +
         (p.refer ? '<div class="ob-refer"><b>Esto conviene verlo con un profesional.</b> Tu plan sirve igual, y cuando quieras puedes sumar a alguien de tu equipo desde Tok.</div>' : '') +
+        programHTML(s, ctx) +
         '<p class="ob-sign">Plan base del ' + E(p.signedBy) + '</p><p class="ob-legal">' + E(p.disclaimer) + '</p>' + cta('Guardar mi plan');
     }
     if (st === 'cuenta') {
       if (!ctx.demo && !PUBLICO) return head('Vista previa', 'Guarda tu plan', 'Muy pronto vas a poder crear tu cuenta aquí. Por ahora esta página es una vista previa.') +
         '<p class="ob-alt"><a href="tok.html">Volver a Tok</a></p>';
-      if (s.done) return head('Listo', 'Tu plan quedó guardado', ctx.demo ? 'Esto es una demo: en la versión real aquí entras a Mi perfil con tus 2 hábitos ya cargados en tu registro diario.' : 'Te llevamos a Mi perfil.') +
+      if (s.done) return head('Listo', 'Tu plan quedó guardado', ctx.demo ? 'Esto es una demo: en la versión real aquí entras a Mi perfil con tus 2 hábitos ya cargados en tu registro diario' +
+          (s.program && Programs && Programs.program(s.program.id) ? ' y tu programa "' + Programs.program(s.program.id).title + '" en Hoy.' : '.') : 'Te llevamos a Mi perfil.') +
         (ctx.demo ? cta('Empezar de nuevo', 'reset') : '');
       if (!s.codeSent) return head('Último paso', 'Guarda tu plan con tu correo', 'Te mandamos un código de 8 dígitos. Sin contraseña.') +
         '<label class="ob-field"><span>Tu nombre</span><input data-field="name" autocomplete="name" maxlength="80" value="' + E(s.name) + '"></label>' +
@@ -274,6 +313,11 @@
       ctx.busy = true; ctx.error = ''; draw();
       var r = await client.rpc('create_my_bitacora', { p_name: s.name || 'Mi perfil', p_accept: true, p_terms_version: TERMS_VERSION });
       if (!r.error) r = await client.rpc('save_onboarding', { p_data: payload(s) });
+      // El programa va aparte: si falla, el plan ya quedó guardado y la persona lo puede empezar desde Hoy.
+      if (!r.error && s.program && s.program.id) {
+        var rp = await client.rpc('start_program', { p_program: s.program.id, p_ack: !!s.program.ack });
+        if (rp.error && !/ya tienes/.test(rp.error.message || '')) console.warn('start_program', rp.error);
+      }
       ctx.busy = false;
       if (r.error) { console.error('onboarding', r.error); ctx.error = friendlyError(r.error.message); return draw(); }
       s.done = true; draw(); track('listo');
@@ -301,6 +345,13 @@
       if (act === 'activity') { s.activity = val; return go(next(s, now())); }
       if (act === 'score') { s.pillars[s.step.slice(2)] = Number(val); return go(next(s, now())); }
       if (act === 'consent') { s.consent = { version: CONSENT_VERSION, at: new Date(now()).toISOString() }; return go(next(s, now())); }
+      if (act === 'pg-on' || act === 'pg-ack') {
+        var pk = pickProgram(s, val, act === 'pg-ack');
+        ctx.pgAck = pk.needsAck ? val : null; ctx.pgDeclined = null; s.program = pk.program; persist(); return draw();
+      }
+      if (act === 'pg-off') { s.program = null; persist(); return draw(); }
+      if (act === 'pg-decline') { ctx.pgAck = null; ctx.pgDeclined = val; if (s.program && s.program.id === val) s.program = null; persist(); return draw(); }
+      if (act === 'pg-others') { ctx.pgOthers = true; return draw(); }
       if (act === 'send') return send();
       if (act === 'verify') return verify();
       if (act === 'resend') { s.codeSent = false; ctx.code = ''; persist(); return draw(); }
@@ -336,7 +387,7 @@
 
   var api = { PUBLICO: PUBLICO, TERMS_VERSION: TERMS_VERSION, friendlyError: friendlyError, KEY: KEY, STEPS: STEPS, MIN_AGE: MIN_AGE, MAX_GOALS: MAX_GOALS, CONSENT_VERSION: CONSENT_VERSION, MINUTES: MINUTES, STYLES: STYLES, ACTIVITY: ACTIVITY, HAS: HAS,
     fresh: fresh, load: load, consentOk: consentOk, age: age, visible: visible, progress: progress, validate: validate, next: next, prev: prev,
-    toggleGoal: toggleGoal, toggleHas: toggleHas, plan: plan, payload: payload, screen: screen, frame: frame, mount: mount };
+    toggleGoal: toggleGoal, toggleHas: toggleHas, plan: plan, payload: payload, programs: programs, pickProgram: pickProgram, screen: screen, frame: frame, mount: mount };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.TokOnboarding = api;
 })(typeof window !== 'undefined' ? window : this);
