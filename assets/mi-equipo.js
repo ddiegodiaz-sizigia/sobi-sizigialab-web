@@ -18,8 +18,8 @@
     { key: 'equipo', label: 'Conversación del equipo', desc: 'escribirte y escribir sobre ti al resto de tu equipo, en hilos por tema. Solo lee los temas que también le compartes (por ejemplo, lesiones). De lo que tus profesionales hablan solo entre ellos ves que existe, no el contenido', live: true }
   ];
   var SCOPE_BY = {}; SCOPES.forEach(function (s) { SCOPE_BY[s.key] = s; });
-  // Datos que solo aparecen en el registro de accesos (el admin de la organización; admin_checkins en SQL).
-  var LOG_ONLY = { checkins: 'tus check-ins' };
+  // Datos que solo aparecen en el registro de accesos (el admin de la organización; admin_checkins y admin_transcripts en SQL).
+  var LOG_ONLY = { checkins: 'tus check-ins', consultas: 'tus notas de consulta' };
   var LINK_EQUIPO = 'https://sizigialab.cl/equipo.html';
 
   // ---------- Núcleo puro ----------

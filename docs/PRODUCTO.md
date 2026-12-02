@@ -19,7 +19,7 @@ Referencia: app chilena Gymly (gymly.cl), probada por Diego el 01-12. Doc para e
 - Límite clínico: planes, pautas y respuestas del chat son educación y hábitos, nunca indicación médica. Manuel define qué temas el chat no responde.
 
 ## Bloqueantes antes de vender a terceros
-1. ~~Organizaciones + RLS multi-tenant~~ (hecho, ver "Organizaciones"). ~~Registro de accesos del admin~~ (02-12, rama `feat/admin-access-log`; ver docs/ESTADO.md "Registro de accesos del admin"). Queda abierto: `transcripts` (notas de consulta que escribe el admin) sigue por RLS.
+1. ~~Organizaciones + RLS multi-tenant~~ (hecho, ver "Organizaciones"). ~~Registro de accesos del admin~~ (02-12, rama `feat/admin-access-log`; ver docs/ESTADO.md "Registro de accesos del admin"). ~~`transcripts` por función~~ (02-12, migración `20261212_transcripts_permiso.sql`; ver docs/ESTADO.md "Registro de accesos del admin").
 2. Revisión legal del texto de consentimiento (borrador).
 3. Manuel debe validar los umbrales de `SEM_RULES`.
 4. Apple Health requiere app nativa o agregador; WHOOP API exige aprobación sobre 10 usuarios.

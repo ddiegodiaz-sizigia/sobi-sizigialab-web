@@ -95,5 +95,9 @@
     var r = await sb.rpc('admin_exam_dates', { p_patient: id });
     return { data: (r.data || []).map(function (x) { return { patient_id: id, exam_date: x.exam_date }; }), error: r.error };
   }
-  root.SizigiaAdmin = Object.assign({}, core, { loadStatus: loadStatus, loadCheckins: loadCheckins, loadExamDates: loadExamDates });
+  // Notas de consulta (transcripts): lectura y borrado solo por función (20261212_transcripts_permiso.sql).
+  function loadTranscripts(sb, id) { return sb.rpc('admin_transcripts', { p_patient: id }); }
+  function deleteTranscript(sb, id) { return sb.rpc('admin_delete_transcript', { p_id: id }); }
+  root.SizigiaAdmin = Object.assign({}, core, { loadStatus: loadStatus, loadCheckins: loadCheckins, loadExamDates: loadExamDates,
+    loadTranscripts: loadTranscripts, deleteTranscript: deleteTranscript });
 })(typeof window !== 'undefined' ? window : this);
