@@ -22,6 +22,7 @@
 <script src="assets/mi-equipo.js"></script>
 <script src="assets/limites.js"></script>
 <script src="assets/invitar.js"></script>
+<script src="assets/directorio.js"></script>
 <style>
   :root { --ink:#131a17; --muted:#6b7280; --line:#e6e4e1; --accent:#0d9488; --canvas:#faf9f7; --paper:#fffffe; }
   * { box-sizing:border-box; }
@@ -81,6 +82,7 @@ async function boot() {
     SizigiaCaso.mountInbox({ demo: true });
     // ?demo=1&plan=pausa (plan bajó: elegir a quién mantener) o &plan=lleno (cupo Gratis lleno). Sin plan: Pro 15 con 12 personas.
     SizigiaInvitar.mount({ demo: true, origin: location.origin, demoPlan: new URLSearchParams(location.search).get('plan') });
+    SizigiaDirectorio.mountPro({ demo: true });
     return SizigiaCoach.mount({ el: app, sb: null, demo: true, email: 'coach@ejemplo.cl', link, feed });
   }
   const { data } = await sb.auth.getSession();
@@ -104,6 +106,8 @@ async function boot() {
   SizigiaCaso.mountInbox({ sb });
   // Invitar personas (assets/invitar.js): link reutilizable; cada persona elige qué comparte.
   SizigiaInvitar.mount({ sb, origin: location.origin, emptyPanel: !(rows || []).length });
+  // Ficha en el directorio (assets/directorio.js). La foto va a la carpeta del usuario en el bucket "directorio".
+  SizigiaDirectorio.mountPro({ sb, uid: data.session.user.id });
   SizigiaCoach.mount({ el: app, sb, email: data.session.user.email, link, feed: rows || [] });
 }
 boot();

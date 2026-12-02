@@ -10,6 +10,9 @@ Todas las pruebas: `node --test tests/` (22 archivos, todos pasan el 01-12). Una
 Método anterior, sin Node (por si se corre en otro PC): las pruebas se corren en Edge headless con un perfil aparte (`--user-data-dir`), cargando el módulo con `module={exports:{}}`, un shim de `assert` y uno de `require` (panel-coach usa semaforo y registro-comun). Edge solo entrega `--dump-dom` con `Start-Process -RedirectStandardOutput`. Para ver páginas en el navegador integrado hace falta un servidor local (sin Node: un `HttpListener` de PowerShell). Si se instala Node, basta `node tests/*.test.mjs`. Más rápido: con el servidor local abierto en el navegador integrado, correr todas las pruebas desde la herramienta de JavaScript (XHR síncrono para `require` y `readFileSync`, `new Function` con `module`, quitar las líneas `import` y reemplazar `import.meta.url` por la URL del test).
 - Probar en navegador: la demo es `rueda_final.html?demo=1` (sin red, usa semilla). Para probar sin Supabase, stub de `window.supabase.createClient`.
 
+- (02-12) No reescribir archivos con `Get-Content -Raw` + `Set-Content` en PowerShell 5.1: lee UTF-8 como ANSI y rompe los acentos (ñ → Ã±). Usar las herramientas de edición, o `[IO.File]::ReadAllText` / `WriteAllText`, que mantienen UTF-8.
+- El navegador integrado no siempre puede abrir `sitio-node` si otra sesión ya usa el puerto: `navigate` a `http://localhost:<puerto>` sirve igual, porque todos sirven esta misma carpeta.
+
 ## Cómo trabajar con git aquí
 Si hay `.git/*.lock` huérfanos, renombrarlos a `.git/stale-*`. Commits con autor Diego Díaz.
 Diego prefiere que Claude haga todo: aplicar la migración en Supabase (SQL Editor en el navegador integrado, con prueba en transacción que se deshace), commit, `git push` y crear el PR con `gh pr create --base main` (ya no por el navegador). El merge a `main` lo aprueba Diego (publica en producción). Después: verificar en `sizigialab.cl/rueda_final.html?demo=1`.
