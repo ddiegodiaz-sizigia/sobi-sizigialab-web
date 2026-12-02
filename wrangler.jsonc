@@ -1,10 +1,18 @@
-// Config para servir el sitio estatico. Deploy command en Cloudflare: npx wrangler deploy
+// Config del Worker: sirve el sitio estatico y la ruta /api/chat (worker/index.mjs). Deploy command en Cloudflare: npx wrangler deploy
+// Secreto ANTHROPIC_API_KEY: se carga en Cloudflare (Settings > Variables and Secrets), nunca en el repo.
 {
 "name": "sobi-sizigialab-web",
+"main": "worker/index.mjs",
 "compatibility_date": "2026-09-04",
 "assets": {
 "directory": "./",
-"not_found_handling": "404-page"
+"binding": "ASSETS",
+"not_found_handling": "404-page",
+"run_worker_first": ["/api/*"]
+},
+"vars": {
+"SUPABASE_URL": "https://emrlmvaelixpxrinzzzw.supabase.co",
+"SUPABASE_ANON_KEY": "sb_publishable_Nov2WzyA_ez5msRix9xZhQ_GG0NOQCm"
 }
 }
 // build: bun install (auto) + deploy

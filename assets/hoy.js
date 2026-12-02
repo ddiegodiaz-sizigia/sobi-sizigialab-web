@@ -201,6 +201,7 @@
       : '<button class="v2-cta" onclick="SizigiaDiario.open()">Registrar mi ' + what + '<small>Menos de 30 segundos</small></button>';
     h += programas();
     h += tiles();
+    h += chat();
     h += '<button class="v2-link" onclick="SizigiaHoy.go(\'historia\',\'tendencias\')">Ver mis tendencias →</button>';
     var next = upcoming({ invite: root.SizigiaEquipo && root.SizigiaEquipo.pendingInvite ? root.SizigiaEquipo.pendingInvite() : null, unread: unread(), meals: root.SizigiaNutricion ? root.SizigiaNutricion.todaySummary() : null, profileMissing: root.SizigiaPerfil ? root.SizigiaPerfil.missing() : !!(state.profile && !state.profile.sex) });
     if (next.length) h += '<h3 class="v2-h3">Lo que viene</h3><div class="v2-next">' + next.map(function (x) {
@@ -218,6 +219,13 @@
       var then = function () { loadScript('assets/programas.js', function () { render(); }); };
       if (root.TokPlan) then(); else loadScript('assets/plan.js', then);
     }
+    return '';
+  }
+  // Chat con IA (assets/chat.js): mismo patrón, se carga desde aquí. La tarjeta solo aparece si el chat está encendido.
+  var chLoading = false;
+  function chat() {
+    if (root.TokChat) { try { return root.TokChat.hoyCard(); } catch (e) { console.warn('chat', e); return ''; } }
+    if (!chLoading) { chLoading = true; var s = document.createElement('script'); s.src = 'assets/chat.js'; s.onload = function () { render(); }; s.onerror = function () { chLoading = false; }; document.head.appendChild(s); }
     return '';
   }
   // Mensajes del equipo sin leer (my_case_unread, sin contenido ni registro de acceso). Se pide una vez por sesión.
