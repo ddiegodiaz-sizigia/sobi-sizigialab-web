@@ -94,7 +94,11 @@
     return out.slice(0, 3);
   }
 
-  var core = { SPACES: SPACES, ORDER: ORDER, normalizeNav: normalizeNav, indicator: indicator, reading: reading, thirdMetric: thirdMetric, habitPoints: habitPoints, upcoming: upcoming };
+  // Tarjeta "Arma tu plan": solo a quien llegó sola (self_registered) y nunca hizo el onboarding (sin onboarding_responses).
+  // Las personas de una organización no la ven: su plan lo arma su equipo.
+  function needsPlan(info) { return !!(info && info.selfRegistered === true && info.hasAnswers === false); }
+
+  var core = { SPACES: SPACES, needsPlan: needsPlan, ORDER: ORDER, normalizeNav: normalizeNav, indicator: indicator, reading: reading, thirdMetric: thirdMetric, habitPoints: habitPoints, upcoming: upcoming };
   if (typeof module !== 'undefined' && module.exports) { module.exports = core; return; }
 
   // ---------- Pantalla ----------
@@ -124,6 +128,8 @@
     '.v2-tile .l{font-size:13.5px;color:var(--muted)}.v2-tile .v{font-size:26px;font-weight:700;margin:4px 0 2px}.v2-tile .v small{font-size:14px;font-weight:600;color:var(--muted)}' +
     '.v2-h3{font-size:13px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin:22px 0 8px}' +
     '.v2-next{background:var(--paper);border:1px solid var(--line);border-radius:14px;overflow:hidden}.v2-next button{display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;border:none;border-top:1px solid var(--line);background:none;padding:14px 16px;font-size:16px;text-align:left;cursor:pointer;font-family:inherit;color:var(--ink)}.v2-next button:first-child{border-top:none}.v2-next button span:last-child{color:var(--muted);font-size:20px}' +
+    '.v2-plan{display:grid;grid-template-columns:1fr auto;gap:2px 10px;align-items:center;margin-top:12px;background:var(--paper);border:1px solid var(--accent);border-radius:14px;padding:14px 16px;text-decoration:none;color:var(--ink)}' +
+    '.v2-plan b{font-size:17px}.v2-plan span{grid-column:1;font-size:14.5px;color:var(--muted);line-height:1.4}.v2-plan i{grid-row:1/3;grid-column:2;font-style:normal;font-size:22px;color:var(--accent-dark)}' +
     '.v2-tile .s{font-size:13px;color:var(--muted);line-height:1.35}.v2-link{border:none;background:none;color:var(--accent-dark);font-size:15px;font-weight:600;cursor:pointer;padding:8px 0;font-family:inherit}' +
     '@media (max-width:420px){.v2-tiles{gap:8px}.v2-tile{padding:12px 9px}.v2-tile .v{font-size:22px}}' +
     '.v2-sub{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;margin:0 0 18px;padding-bottom:2px}.v2-sub::-webkit-scrollbar{display:none}' +
@@ -199,6 +205,7 @@
     h += done
       ? '<div class="v2-done"><span>Ya registraste ' + (weekly() ? 'esta semana' : 'hoy') + '.</span><button class="btn small" onclick="SizigiaDiario.open()">Editar</button></div>'
       : '<button class="v2-cta" onclick="SizigiaDiario.open()">Registrar mi ' + what + '<small>Menos de 30 segundos</small></button>';
+    h += planCard();
     h += programas();
     h += tiles();
     h += chat();
@@ -208,6 +215,25 @@
       return '<button type="button" onclick="SizigiaHoy.go(\'' + x.space + '\',\'' + x.sub + '\')"><span>' + E(x.text) + '</span><span aria-hidden="true">›</span></button>';
     }).join('') + '</div>';
     return h;
+  }
+  // "Arma tu plan" → bienvenida.html, que reconoce la sesión y guarda el plan sin pedir código ni crear otra cuenta.
+  var planState = { pid: null, info: null };
+  function planCard() {
+    var pid = isDemoMode ? null : currentPatientId;
+    if (!pid) return '';
+    if (planState.pid !== pid) {
+      planState = { pid: pid, info: null };
+      Promise.all([
+        supabaseClient.from('patients').select('self_registered').eq('id', pid).maybeSingle(),
+        supabaseClient.from('onboarding_responses').select('patient_id').eq('patient_id', pid).limit(1)
+      ]).then(function (r) {
+        if (planState.pid !== pid || r[0].error || r[1].error) return;
+        planState.info = { selfRegistered: !!(r[0].data && r[0].data.self_registered), hasAnswers: (r[1].data || []).length > 0 };
+        if (needsPlan(planState.info)) render();
+      }, function () {});
+    }
+    if (!needsPlan(planState.info)) return '';
+    return '<a class="v2-plan" href="bienvenida.html"><b>Arma tu plan de 4 semanas</b><span>Unas preguntas cortas, tu rueda de partida y 2 hábitos para tu registro. Menos de 3 minutos.</span><i aria-hidden="true">›</i></a>';
   }
   // Programas base (assets/programas.js): se cargan desde aquí para no sumar código a rueda_final.html (regla 2).
   var pgLoading = false;

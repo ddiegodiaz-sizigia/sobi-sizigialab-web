@@ -70,3 +70,10 @@ assert.deepEqual([ui[0].space, ui[0].sub], ['equipo', 'equipo']);
 assert.deepEqual(H.upcoming({ invite: { name: '' } }), [], 'sin nombre no se muestra');
 
 console.log('hoy OK');
+
+// Tarjeta "Arma tu plan": solo quien llegó sola y no hizo el onboarding (02-12)
+assert.equal(H.needsPlan({ selfRegistered: true, hasAnswers: false }), true);
+assert.equal(H.needsPlan({ selfRegistered: true, hasAnswers: true }), false);
+assert.equal(H.needsPlan({ selfRegistered: false, hasAnswers: false }), false, 'persona de una organización');
+assert.equal(H.needsPlan(null), false, 'mientras carga no se muestra');
+console.log('hoy plan OK');

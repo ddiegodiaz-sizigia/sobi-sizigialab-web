@@ -52,3 +52,12 @@ assert.doesNotMatch(ni, /<b>@x/);
 assert.match(ni, /alta-other/);
 assert.match(ni, /alta-solo/);
 assert.match(ni, /No encontramos tu inscripción/);
+
+// Persona nueva sin invitación: va al onboarding (bienvenida.html), no se crea la cuenta en un paso (02-12)
+assert.equal(A.ONBOARDING_URL, 'bienvenida.html');
+assert.equal(A.toOnboarding('persona', { invited: false, via: null }), true);
+assert.equal(A.toOnboarding('persona', { invited: false, via: 'solo' }), true);
+assert.equal(A.toOnboarding('persona', { invited: false, via: 'equipo' }), false, 'primero se le dice que no hay inscripción');
+assert.equal(A.toOnboarding('persona', { invited: true, via: null }), false, 'link de un profesional: crea el perfil y elige qué compartir');
+assert.equal(A.toOnboarding('profesional', { invited: false, via: null }), false);
+console.log('registro-abierto → onboarding: ok');

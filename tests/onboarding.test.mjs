@@ -113,3 +113,21 @@ O.STEPS.concat(['menor']).forEach(step => {
   assert.doesNotMatch(h, /SOBI|bitácora/i, step);
 });
 console.log('onboarding: ok');
+
+// Llega con sesión abierta (desde Mi perfil o la tarjeta "Arma tu plan" en Hoy): no se pide código (02-12)
+const nueva = { session: { email: 'a@x.cl', account: false, name: '' } }, conCuenta = { session: { email: 'a@x.cl', account: true, name: 'Ana Pérez' } };
+assert.match(html({ step: 'inicio' }, nueva), /Antes de entrar/);
+assert.doesNotMatch(html({ step: 'inicio' }, nueva), /Ya tienes cuenta|Ir a Mi perfil/i);
+assert.match(html({ step: 'inicio' }, conCuenta), /Hola, Ana/);
+assert.match(html({ step: 'inicio' }, conCuenta), /Ahora no, ir a Mi perfil/);
+assert.match(html({ step: 'cuenta' }, nueva), /data-act="save"/);
+assert.match(html({ step: 'cuenta' }, nueva), /data-field="name"/);
+assert.match(html({ step: 'cuenta' }, nueva), /data-field="terms"/);
+assert.doesNotMatch(html({ step: 'cuenta' }, nueva), /data-field="email"|data-field="code"|Enviarme el código/);
+assert.doesNotMatch(html({ step: 'cuenta' }, conCuenta), /data-field="name"|data-field="terms"/);
+assert.match(html({ step: 'cuenta' }, conCuenta), /Entraste con a@x\.cl/);
+assert.match(O.validate('cuenta-sesion', { name: 'A', terms: true }, NOW), /nombre/);
+assert.match(O.validate('cuenta-sesion', { name: 'Ana', terms: false }, NOW), /casilla/);
+assert.equal(O.validate('cuenta-sesion', { name: 'Ana', terms: true }, NOW), '');
+assert.equal(O.validate('cuenta-sesion', { hasAccount: true }, NOW), '');
+console.log('onboarding con sesión: ok');
