@@ -208,6 +208,8 @@
       (s.adherencePct != null ? '<span class="pc-chip" style="cursor:default">Constancia del grupo: <b>' + s.adherencePct + ' %</b></span>' : '') + '</div>';
     // Invitar personas con un link (assets/invitar.js) y bandeja de mensajes del equipo (assets/caso.js, sin contenido).
     if (root.SizigiaInvitar) h += root.SizigiaInvitar.html();
+    // Ficha pública en el directorio (assets/directorio.js): foto, título, especialidad; pasa por revisión de Sizigia Lab.
+    if (root.SizigiaDirectorio) h += root.SizigiaDirectorio.proHTML();
     if (root.SizigiaCaso) h += root.SizigiaCaso.inboxHTML();
     h += '<div class="pc-fil"><input type="search" id="pc_q" placeholder="Buscar por nombre" value="' + E(f.q) + '" oninput="SizigiaCoach.setQ(this.value)">' +
       (R && R.selectorOn && !R.selectorOn()

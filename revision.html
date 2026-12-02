@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Tok · Revisión del directorio</title>
+<link rel="icon" type="image/svg+xml" href="assets/tok/tok-favicon.svg">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="config.js"></script>
+<script src="assets/directorio.js"></script>
+<link rel="stylesheet" href="assets/tok.css">
+<style>
+  :root { --ink:#131a17; --muted:#6b7280; --line:#e6e4e1; --accent:#0d9488; --canvas:#faf9f7; --paper:#fffffe; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--canvas); color:var(--ink); font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif; font-size:14px; }
+  .wrap { max-width:760px; margin:0 auto; padding:22px 16px 48px; }
+  h1 { font-size:19px; margin:0 0 2px; }
+  .top { display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; padding-bottom:14px; border-bottom:1px solid var(--line); margin-bottom:16px; }
+  .btn { border:1px solid var(--line); background:#fff; border-radius:9px; padding:8px 14px; font-size:13px; cursor:pointer; font-family:inherit; }
+  .btn.small { padding:6px 11px; } .btn.primary { background:var(--accent); border-color:var(--accent); color:#fff; } .btn.danger { color:#b91c1c; border-color:#fecaca; }
+  .note { font-size:12.5px; color:var(--muted); line-height:1.5; margin-bottom:16px; }
+  .card { background:var(--paper); border:1px solid var(--line); border-radius:12px; padding:4px 16px; }
+  .login { max-width:380px; margin:70px auto; } .login .tok-logo { display:block; height:56px; margin:0 0 18px; }
+  .login input { width:100%; border:1px solid var(--line); border-radius:8px; padding:9px 11px; font-size:14px; margin:10px 0; font-family:inherit; }
+  .msg { font-size:13px; margin-top:10px; } .err { color:#b91c1c; }
+</style>
+</head>
+<body>
+<div class="wrap" id="app"><div class="note">Cargando…</div></div>
+<script>
+// Revisión del directorio (assets/directorio.js): solo correos de la tabla admins (Manuel y el equipo de Sizigia Lab).
+// ?demo=1: fichas de ejemplo, sin red ni sesión.
+const demo = new URLSearchParams(location.search).get('demo') === '1';
+const sb = demo ? null : supabase.createClient(window.SOBI_CONFIG.SUPABASE_URL, window.SOBI_CONFIG.SUPABASE_ANON_KEY);
+const app = document.getElementById('app');
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]));
+
+function loginScreen(msg, isErr) {
+  app.innerHTML = '<div class="login"><img class="tok-logo" src="assets/tok/tok-lockup-horizontal-sin-bajada.svg" alt="Tok"><h1>Revisión del directorio</h1>' +
+    '<p class="note" style="margin-top:12px;">Solo para el equipo de Sizigia Lab. Entra con tu correo; te enviamos un link.</p>' +
+    '<input type="email" id="email" placeholder="tucorreo@ejemplo.com"><button class="btn primary" style="width:100%" onclick="sendLink()">Enviar link de acceso</button>' +
+    '<div class="msg ' + (isErr ? 'err' : '') + '">' + esc(msg || '') + '</div></div>';
+}
+async function sendLink() {
+  const email = document.getElementById('email').value.trim();
+  if (!email) return loginScreen('Ingresa tu correo.', true);
+  const { error } = await sb.auth.signInWithOtp({ email, options: { emailRedirectTo: window.location.origin + window.location.pathname } });
+  loginScreen(error ? 'No se pudo enviar el link. Revisa el correo.' : 'Revisa tu correo y abre el link para entrar.', !!error);
+}
+function shell(email) {
+  app.innerHTML = '<div class="top"><div><h1>Revisión del directorio</h1><div class="note" style="margin:0">' + (demo ? 'Modo demo: los cambios no se guardan.' : esc(email)) + '</div></div>' +
+    (demo ? '' : '<button class="btn" onclick="sb.auth.signOut().then(()=>location.reload())">Salir</button>') + '</div>' +
+    '<p class="note">Antes de aprobar: conversa con la persona (entrevista corta), revisa que la foto sea de su cara y que la descripción no prometa resultados ni use lenguaje clínico. ' +
+    'Si indicó N° de registro, búscalo en el Registro de Prestadores y marca la casilla solo si lo encontraste. Al publicar, la ficha aparece en la búsqueda de Mi equipo.</p>' +
+    '<div id="rev"></div>';
+  return document.getElementById('rev');
+}
+async function boot() {
+  if (demo) return SizigiaDirectorio.mountReview({ demo: true, el: shell('') });
+  const { data } = await sb.auth.getSession();
+  if (!data.session) return loginScreen();
+  SizigiaDirectorio.mountReview({ sb, el: shell(data.session.user.email) });
+}
+boot();
+</script>
+</body>
+</html>

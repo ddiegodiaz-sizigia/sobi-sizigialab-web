@@ -267,9 +267,13 @@
     var team = teamFromLinks(data.team);
     if (!team.length) h += '<div class="tc-empty">Aún no has invitado a nadie. Invita a tu coach, kinesiólogo, nutricionista, psicólogo o médico.</div>';
     h += team.map(proRow).join('');
-    if (flow && flow.proId == null && !flow.code) h += flowBox(null);
-    else h += '<div style="margin-top:12px"><button class="btn small primary" onclick="SizigiaEquipo.invite()">Invitar a un profesional</button></div>';
+    if (flow && flow.dir) h += flowBox(flow.dir);
+    else if (flow && flow.proId == null && !flow.code) h += flowBox(null);
+    else h += '<div style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap"><button class="btn small primary" onclick="SizigiaEquipo.invite()">Invitar a un profesional</button>' +
+      '<button class="btn small" onclick="SizigiaEquipo.openDirectory()">Buscar en el directorio</button></div>';
     h += '</div>';
+    // Directorio de profesionales (assets/directorio.js, se carga al abrirlo).
+    if (root.SizigiaDirectorio && root.SizigiaDirectorio.isOpen()) h += root.SizigiaDirectorio.personaHTML();
     // Conversación con el equipo (assets/caso.js, se dibuja sola dentro de su tarjeta).
     if (root.SizigiaCaso) h += root.SizigiaCaso.personaCard({ sb: supabaseClient, demo: isDemoMode || !currentPatientId, patientId: currentPatientId });
     var log = groupAccessLog(data.log);
@@ -284,7 +288,25 @@
 
   // ---------- Acciones ----------
   function find(id) { return teamFromLinks(data.team).filter(function (p) { return p.id === id; })[0]; }
-  function invite() { flow = { proId: null, invite: { name: '', email: '', role: '' }, scopes: ['semaforo'], step: 'pick', checked: false, busy: false, error: '' }; render(); }
+  // Directorio: carga assets/directorio.js la primera vez. "Sumar a mi equipo" abre el mismo flujo de permisos (grant_care_link).
+  function openDirectory() {
+    var go = function () {
+      root.SizigiaDirectorio.mountPersona({ sb: supabaseClient, demo: isDemoMode || !currentPatientId, onChange: render, onAdd: fromDirectory });
+      root.SizigiaDirectorio.openSearch();
+    };
+    if (root.SizigiaDirectorio) return go();
+    var s = document.createElement('script'); s.src = 'assets/directorio.js'; s.onload = go;
+    s.onerror = function () { alert('No se pudo abrir el directorio. Revisa tu conexión e intenta de nuevo.'); };
+    document.head.appendChild(s);
+  }
+  function fromDirectory(p) {
+    if (find(p.id)) { edit(p.id); }
+    else flow = { proId: p.id, dir: { name: p.name, role: p.role }, invite: null, scopes: ['semaforo'], step: 'pick', checked: false, busy: false, error: '' };
+    render();
+    var el = document.querySelector('.eq-box'); if (el && el.scrollIntoView) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }
+  function flowName() { var p = flow.proId && find(flow.proId); return p ? p.name : flow.dir ? flow.dir.name : flow.invite ? flow.invite.name.trim() : ''; }
+  function invite() { flow ={ proId: null, invite: { name: '', email: '', role: '' }, scopes: ['semaforo'], step: 'pick', checked: false, busy: false, error: '' }; render(); }
   function edit(id) { var p = find(id); flow = { proId: id, invite: null, scopes: p && p.active ? normalizeScopes(p.active.scopes) : ['semaforo'], step: 'pick', checked: false, busy: false, error: '' }; render(); }
   function toggleScope(el) { var k = el.value; flow.scopes = el.checked ? normalizeScopes(flow.scopes.concat([k])) : flow.scopes.filter(function (x) { return x !== k; }); }
   function next() {
@@ -300,7 +322,9 @@
     if (isDemoMode || !currentPatientId) {
       var pid = flow.proId || 'demo-' + Math.random().toString(36).slice(2, 8), now = new Date().toISOString(), prev = find(pid);
       data.team.forEach(function (r) { if (r.professional_id === pid && !r.revoked_at) r.revoked_at = now; });
-      data.team.unshift({ link_id: 'l' + Date.now(), professional_id: pid, name: prev ? prev.name : flow.invite.name.trim(), role: prev ? prev.role : flow.invite.role, email: prev ? prev.email : flow.invite.email.trim().toLowerCase(), has_account: prev ? prev.hasAccount : false, scopes: scopes, consent_version: data.consent.version, granted_at: now, revoked_at: null });
+      var src = prev || flow.dir || flow.invite;
+      data.team.unshift({ link_id: 'l' + Date.now(), professional_id: pid, name: src.name.trim(), role: src.role, email: prev ? prev.email : flow.invite ? flow.invite.email.trim().toLowerCase() : '', has_account: prev ? prev.hasAccount : !!flow.dir, scopes: scopes, consent_version: data.consent.version, granted_at: now, revoked_at: null });
+      if (flow.dir && root.SizigiaDirectorio) root.SizigiaDirectorio.refresh(pid);
       flow = null; return render();
     }
     try {
@@ -312,10 +336,11 @@
       }
       var g = await supabaseClient.rpc('grant_care_link', { p_professional: pid2, p_scopes: scopes, p_consent_version: data.consent.version, p_accepted: true });
       if (g.error) throw g.error;
+      if (flow.dir && root.SizigiaDirectorio) root.SizigiaDirectorio.refresh();
       flow = null; reload();
     } catch (e) {
       console.warn('grant', e);
-      flow.busy = false; flow.error = /cupo lleno/.test(e && e.message || '') ? noRoomText(flow.proId && find(flow.proId) ? find(flow.proId).name : flow.invite.name.trim()) : 'No se pudo guardar el permiso. Revisa los datos e intenta de nuevo.'; render();
+      flow.busy = false; flow.error = /cupo lleno/.test(e && e.message || '') ? noRoomText(flowName()) : 'No se pudo guardar el permiso. Revisa los datos e intenta de nuevo.'; render();
     }
   }
   async function acceptInvite(scopes) {
@@ -354,7 +379,7 @@
   }
 
   root.SizigiaEquipo = Object.assign({}, core, {
-    tab: tab, reload: reload, invite: invite, edit: edit, pendingInvite: pendingInvite, reviewInvite: reviewInvite, dismissInvite: dismissInvite,
+    tab: tab, reload: reload, invite: invite, edit: edit, openDirectory: openDirectory, pendingInvite: pendingInvite, reviewInvite: reviewInvite, dismissInvite: dismissInvite,
     retryInvite: function () { inv = null; render(); }, toggleScope: toggleScope, next: next, confirm: confirm, revoke: revoke, decline: decline,
     cancel: function () { flow = null; render(); },
     back: function () { flow.step = 'pick'; flow.error = ''; render(); },
