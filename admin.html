@@ -7,6 +7,7 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="config.js"></script>
 <script src="assets/semaforo.js"></script>
+<script src="assets/admin-datos.js"></script>
 <style>
   :root {
     color-scheme: light;
@@ -526,7 +527,7 @@ function setDetailTab(tab) {
 }
 
 async function loadCheckinsForClient(id) {
-  const { data } = await sb.from('checkins').select('*').eq('patient_id', id).order('entry_date', { ascending: false });
+  const { data } = await SizigiaAdmin.loadCheckins(sb, id);
   view.checkins = data || [];
 }
 async function loadTranscriptsForClient(id) {
@@ -991,33 +992,8 @@ async function deleteProfessional(id) {
 
 function openStatusView() { view.mode = 'status'; render(); loadStatusData().then(render); }
 
-async function loadStatusData() {
-  const sevenAgo = new Date(); sevenAgo.setDate(sevenAgo.getDate() - 6);
-  const sevenAgoISO = sevenAgo.getFullYear()+'-'+String(sevenAgo.getMonth()+1).padStart(2,'0')+'-'+String(sevenAgo.getDate()).padStart(2,'0');
-  try {
-    const [{ data: checkins, error: e1 }, { data: exams, error: e2 }, { data: logins, error: e3 }] = await Promise.all([
-      sb.from('checkins').select('patient_id, entry_date').gte('entry_date', sevenAgoISO),
-      sb.from('patient_exams').select('patient_id, exam_date').order('exam_date', { ascending: false }),
-      sb.from('patient_logins').select('patient_id, logged_in_at').order('logged_in_at', { ascending: false })
-    ]);
-    if (e1 || e2 || e3) throw (e1 || e2 || e3);
-    const byPatient = {};
-    (checkins || []).forEach(r => { (byPatient[r.patient_id] = byPatient[r.patient_id] || new Set()).add(r.entry_date); });
-    const lastExam = {};
-    (exams || []).forEach(r => { if (!lastExam[r.patient_id]) lastExam[r.patient_id] = r.exam_date; });
-    const lastLogin = {};
-    (logins || []).forEach(r => { if (!lastLogin[r.patient_id]) lastLogin[r.patient_id] = r.logged_in_at; });
-    // Registro deportivo: consulta aparte para que Estado siga funcionando si la migración aún no se aplicó.
-    let logsByPatient = {}, logsError = null;
-    const from60 = new Date(); from60.setDate(from60.getDate() - 60);
-    const from60ISO = from60.getFullYear()+'-'+String(from60.getMonth()+1).padStart(2,'0')+'-'+String(from60.getDate()).padStart(2,'0');
-    const { data: logs, error: e4 } = await sb.from('athlete_logs').select('patient_id, log_date, sleep_hours, sleep_quality, fatigue, mood, stress, pain_level, pain_zone, trained, session_rpe, session_minutes').gte('log_date', from60ISO);
-    if (e4) logsError = e4.message || 'error'; else (logs || []).forEach(r => { (logsByPatient[r.patient_id] = logsByPatient[r.patient_id] || []).push(r); });
-    statusData = { checkinsByPatient: byPatient, lastExamByPatient: lastExam, lastLoginByPatient: lastLogin, logsByPatient: logsByPatient, logsError: logsError, loaded: true, error: null };
-  } catch (e) {
-    statusData = { checkinsByPatient: {}, lastExamByPatient: {}, lastLoginByPatient: {}, loaded: true, error: e.message || 'Error cargando estado' };
-  }
-}
+// Datos de salud por admin_feed(), que registra el acceso en access_log (assets/admin-datos.js).
+async function loadStatusData() { statusData = await SizigiaAdmin.loadStatus(sb, todayISO()); }
 
 function formatLastAccess(iso) {
   if (!iso) return null;
@@ -1041,34 +1017,8 @@ function nextControlLabel(client) {
   return { label: 'Ciclo de 6 meses cumplido', date: '', overdue: false };
 }
 
-function renderSemaforoHTML() {
-  const order = { rojo: 0, amarillo: 1, gris: 2, verde: 3 };
-  const rows = [];
-  activeClients().forEach(c => {
-    const logs = (statusData.logsByPatient || {})[c.id];
-    if (!logs || !logs.length) return;          // solo quienes usan el registro deportivo (últimos 60 días)
-    // Mundo según "¿Cómo entrenas hoy?" (patients.training_style): público general sin reglas de carga. Sin dato = deportista.
-    rows.push({ c: c, s: computeSemaforo(logs, { world: c.training_style === 'salud' || c.training_style === 'poco' ? 'general' : 'deportista' }) });
-  });
-  let html = `<h3 style="margin:18px 0 4px 0;font-size:15px;">Semáforo de disponibilidad</h3>
-    <div class="sub" style="margin-bottom:10px;font-size:12.5px;color:var(--muted);">Reglas simples sobre el registro deportivo que cada atleta carga. Propuesta pendiente de validación por el Dr. Acuña. Es una señal para conversar antes de entrenar, no un diagnóstico ni una predicción. Cada alerta indica el dato que la origina.</div>`;
-  if (statusData.logsError) return html + `<div class="msg-inline err">Registro deportivo no disponible: ${escapeHtml(statusData.logsError)}. Falta aplicar la migración athlete_logs en Supabase.</div>`;
-  if (!rows.length) return html + `<div class="empty-state">Ningún paciente tiene registros deportivos en los últimos 60 días.</div>`;
-  rows.sort((a, b) => order[a.s.level] - order[b.s.level] || a.c.name.localeCompare(b.c.name));
-  html += `<table class="status-table"><thead><tr><th style="width:44px;"></th><th>Atleta</th><th>Motivos y dato de origen</th><th>Último registro</th></tr></thead><tbody>`;
-  rows.forEach(({ c, s }) => {
-    const items = s.reasons.length ? s.reasons.map(r => `<div class="sem-reason"><span class="sem-dot ${r.level}"></span>${escapeHtml(r.text)}</div>`).join('')
-      : `<div class="sem-reason muted">Sin alertas con los datos de los últimos 28 días.</div>`;
-    html += `<tr>
-      <td><span class="sem-dot big ${s.level}" title="${escapeHtml(SEM_LABEL[s.level])}"></span></td>
-      <td><button class="patient-link" onclick="openPatientFile('${c.id}')">${escapeHtml(c.name)}</button><div class="sem-label">${escapeHtml(SEM_LABEL[s.level])}</div></td>
-      <td>${items}${semChecksHTML(s.checks || [], s.why || '', escapeHtml)}<div class="sem-src">Fuente: registro deportivo autoinformado</div></td>
-      <td>${s.last ? escapeHtml(s.last.log_date) : '—'}</td>
-    </tr>`;
-  });
-  html += `</tbody></table>`;
-  return html;
-}
+// Los dos mundos y el registro general (assets/admin-datos.js).
+function renderSemaforoHTML() { return SizigiaAdmin.semaforoHTML(statusData.semRows || [], escapeHtml, 'openPatientFile'); }
 
 function renderStatusHTML() {
   let html = `<button class="detail-back" onclick="backToDashboard()">&larr; Volver</button>`;
@@ -1105,8 +1055,8 @@ function renderStatusHTML() {
 // (mismo criterio de "para revisar antes del próximo control" que se dejó pendiente en
 // ritmo_semanal_rediseno_15-09.md §4), historial COMPLETO de accesos (no solo el último, a
 // diferencia de la columna de Estado — sirve para ver patrones de abandono), consultas
-// (transcripts) y exámenes (patient_exams). Mismo patrón de queries (Promise.all, RLS admin)
-// que ya usa Estado/Último acceso — no se inventó infraestructura nueva.
+// (transcripts) y exámenes (patient_exams). Check-ins y exámenes por admin_checkins() y admin_exam_dates(),
+// que registran el acceso en access_log (02-12); accesos y consultas siguen por RLS admin.
 let patientFile = { patientId: null, checkins: [], logins: [], transcripts: [], exams: [], loaded: false, error: null };
 
 function openPatientFile(id) {
@@ -1119,10 +1069,10 @@ function openPatientFile(id) {
 async function loadPatientFile(id) {
   try {
     const [{ data: checkins, error: e1 }, { data: logins, error: e2 }, { data: transcripts, error: e3 }, { data: exams, error: e4 }] = await Promise.all([
-      sb.from('checkins').select('*').eq('patient_id', id).order('entry_date', { ascending: false }).limit(14),
+      SizigiaAdmin.loadCheckins(sb, id, 14),
       sb.from('patient_logins').select('logged_in_at').eq('patient_id', id).order('logged_in_at', { ascending: false }),
       sb.from('transcripts').select('*').eq('patient_id', id).order('session_date', { ascending: false }),
-      sb.from('patient_exams').select('patient_id, exam_date').eq('patient_id', id).order('exam_date', { ascending: false })
+      SizigiaAdmin.loadExamDates(sb, id)
     ]);
     if (e1 || e2 || e3 || e4) throw (e1 || e2 || e3 || e4);
     patientFile = { patientId: id, checkins: checkins || [], logins: logins || [], transcripts: transcripts || [], exams: exams || [], loaded: true, error: null };

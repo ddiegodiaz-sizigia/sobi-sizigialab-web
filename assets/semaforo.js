@@ -236,4 +236,4 @@ function semWhyComun(level, checks, last, weekly) {
   return 'Amarillo porque ' + checks.filter(c => c.status === 'warn').map(c => c.label.toLowerCase() + ' ' + c.detail).join('; ') + '. Este registro no tiene rojo porque no pide dolor ni carga.';
 }
 
-if (typeof module !== 'undefined' && module.exports) module.exports = { SEM_RULES, computeSemaforo, semChecks, semWhy, SEM_RULES_COMUN, computeSemaforoComun, semMonday, semLogsComun };
+if (typeof module !== 'undefined' && module.exports) module.exports = { SEM_RULES, computeSemaforo, semChecks, semWhy, SEM_RULES_COMUN, computeSemaforoComun, semMonday, semLogsComun, SEM_LABEL, SEM_LABEL_COMUN, semChecksHTML };

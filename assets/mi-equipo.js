@@ -18,6 +18,8 @@
     { key: 'equipo', label: 'Conversación del equipo', desc: 'escribirte y escribir sobre ti al resto de tu equipo, en hilos por tema. Solo lee los temas que también le compartes (por ejemplo, lesiones). De lo que tus profesionales hablan solo entre ellos ves que existe, no el contenido', live: true }
   ];
   var SCOPE_BY = {}; SCOPES.forEach(function (s) { SCOPE_BY[s.key] = s; });
+  // Datos que solo aparecen en el registro de accesos (el admin de la organización; admin_checkins en SQL).
+  var LOG_ONLY = { checkins: 'tus check-ins' };
   var LINK_EQUIPO = 'https://sizigialab.cl/equipo.html';
 
   // ---------- Núcleo puro ----------
@@ -193,11 +195,11 @@
     // Conversación con el equipo (assets/caso.js, se dibuja sola dentro de su tarjeta).
     if (root.SizigiaCaso) h += root.SizigiaCaso.personaCard({ sb: supabaseClient, demo: isDemoMode || !currentPatientId, patientId: currentPatientId });
     var log = groupAccessLog(data.log);
-    h += '<div class="card"><h3>Quién consultó tus datos</h3><div class="card-sub">Cada vez que alguien de tu equipo abre tus datos, queda aquí.</div>';
+    h += '<div class="card"><h3>Quién consultó tus datos</h3><div class="card-sub">Cada vez que alguien de tu equipo o de tu organización abre tus datos, queda aquí.</div>';
     if (!log.length) h += '<div class="tc-empty">Nadie ha consultado tus datos todavía.</div>';
     else h += log.slice(0, 40).map(function (g) {
       var t = new Date(g.last);
-      return '<div class="eq-log"><b>' + E(g.name) + '</b> (' + E((ROLES[g.role] || g.role || '').toLowerCase()) + ') vio <b>' + E(SCOPE_BY[g.scope] ? SCOPE_BY[g.scope].label.toLowerCase() : g.scope) + '</b> · ' + fmtDate(g.day) + (g.count > 1 ? ', ' + g.count + ' veces' : '') + ' · última ' + t.toLocaleTimeString('es-CL', { hour: '2-digit', minute: '2-digit' }) + '</div>';
+      return '<div class="eq-log"><b>' + E(g.name) + '</b> (' + E((ROLES[g.role] || g.role || '').toLowerCase()) + ') vio <b>' + E(SCOPE_BY[g.scope] ? SCOPE_BY[g.scope].label.toLowerCase() : LOG_ONLY[g.scope] || g.scope) + '</b> · ' + fmtDate(g.day) + (g.count > 1 ? ', ' + g.count + ' veces' : '') + ' · última ' + t.toLocaleTimeString('es-CL', { hour: '2-digit', minute: '2-digit' }) + '</div>';
     }).join('');
     return h + '</div>';
   }
