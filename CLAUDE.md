@@ -9,7 +9,7 @@ Dueño: Diego Díaz (ddiegodiaz@gmail.com). No mezclar con su trabajo en Lemu. E
 - `docs/PRODUCTO.md`: dirección de producto (4 puertas, onboarding, orden de construcción, qué no construir), bloqueantes antes de vender y deuda.
 - `docs/OPERACION.md`: cómo probar en este PC, cómo aplicar migraciones en Supabase y cómo hacer git/PR.
 - `ARQUITECTURA.md`: estructura de carpetas y cuándo pasar a build.
-- Pantallas: `rueda_final.html` (persona, legado), `equipo.html` (profesional), `admin.html` (organización), `tok.html` (landing y puertas), `bienvenida.html` (onboarding). Módulos en `assets/`, pruebas en `tests/`, SQL en `supabase/migrations/`. Supabase: proyecto `emrlmvaelixpxrinzzzw` ("rueda-sobi"). Demos sin red: `rueda_final.html?demo=1`, `equipo.html?demo=1`.
+- Pantallas: `rueda_final.html` (persona, legado), `equipo.html` (profesional), `admin.html` (organización), `tok.html` (landing y puertas), `bienvenida.html` (onboarding). Módulos en `assets/`, servidor de Cloudflare (`/api/chat`) en `worker/`, pruebas en `tests/`, SQL en `supabase/migrations/`. Supabase: proyecto `emrlmvaelixpxrinzzzw` ("rueda-sobi"). Demos sin red: `rueda_final.html?demo=1`, `equipo.html?demo=1`.
 
 ## Reglas de código
 1. Este repo vive en `C:\Dev`, nunca en OneDrive (OneDrive truncó archivos).
