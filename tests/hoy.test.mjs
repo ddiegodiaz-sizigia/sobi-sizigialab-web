@@ -63,4 +63,10 @@ assert.equal(H.upcoming({ unread: 1 })[0].text, 'Tienes un mensaje nuevo de tu e
 assert.equal(H.upcoming({ meals: { meals: 3, logged: 0 } })[0].text, 'Tu plan de hoy tiene 3 comidas por registrar');
 assert.deepEqual(H.upcoming({ meals: { meals: 3, logged: 3 } }), [], 'plan completo: nada pendiente');
 
+// Invitación de un profesional: primera, con su destino en Mi equipo
+const ui = H.upcoming({ invite: { name: 'Camila Reyes' }, unread: 1, meals: { meals: 3, logged: 0 }, profileMissing: true });
+assert.equal(ui.length, 3); assert.equal(ui[0].key, 'invitacion'); assert.equal(ui[0].text, 'Camila Reyes te invitó a su equipo: elige qué le compartes');
+assert.deepEqual([ui[0].space, ui[0].sub], ['equipo', 'equipo']);
+assert.deepEqual(H.upcoming({ invite: { name: '' } }), [], 'sin nombre no se muestra');
+
 console.log('hoy OK');

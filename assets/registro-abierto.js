@@ -64,6 +64,27 @@
   function currentVia(now) { var ls = viaStore(); try { return ls ? viaFrom(ls.getItem(VIA_KEY), now) : null; } catch (e) { return null; } }
   function forgetVia() { var ls = viaStore(); try { if (ls) ls.removeItem(VIA_KEY); } catch (e) { /* nada */ } }
 
+  // ---- Link de invitación de un profesional (?i=código, assets/invitar.js) ----
+  // Se guarda 7 días: la persona puede entrar con su correo más tarde. Mi equipo lo usa y lo borra al aceptar o descartar.
+  var INVITE_KEY = 'tok_invite', INVITE_TTL = 7 * 24 * 60 * 60 * 1000, CODE_RE = /^[2-9a-hjkmnp-z]{10}$/;
+  function parseInvite(search) {
+    var m = /[?&]i=([^&#]*)/.exec(String(search || ''));
+    var c = m ? decodeURIComponent(m[1]).trim().toLowerCase() : '';
+    return CODE_RE.test(c) ? c : null;
+  }
+  function inviteFrom(raw, now) {
+    try { var o = JSON.parse(raw || 'null'); } catch (e) { return null; }
+    if (!o || !CODE_RE.test(String(o.code)) || typeof o.at !== 'number') return null;
+    return now - o.at >= 0 && now - o.at < INVITE_TTL ? o.code : null;
+  }
+  function rememberInvite(search, now) {
+    var c = parseInvite(search), ls = viaStore();
+    if (c && ls) { try { ls.setItem(INVITE_KEY, JSON.stringify({ code: c, at: now })); } catch (e) { /* modo privado */ } }
+    return c;
+  }
+  function currentInvite(now) { var ls = viaStore(); try { return ls ? inviteFrom(ls.getItem(INVITE_KEY), now || Date.now()) : null; } catch (e) { return null; } }
+  function forgetInvite() { var ls = viaStore(); try { if (ls) ls.removeItem(INVITE_KEY); } catch (e) { /* nada */ } }
+
   // Llegó por "me invitó mi equipo" pero no hay inscripción con ese correo.
   function noInvite(email) {
     return '<div class="tok-auth" style="text-align:left">' +
@@ -87,11 +108,15 @@
       lead: 'Es tu primera vez en Tok con <b>{{EMAIL}}</b>. Crea tu cuenta y verás aquí a las personas que te den acceso a sus datos.',
       accept: 'Acepto que Sizigia Lab guarde mis datos de profesional y me comprometo a usar los datos de cada persona solo para acompañarla, dentro de lo que ella autorice.',
       cta: 'Crear mi cuenta'
+    },
+    invitada: {
+      lead: 'Te invitaron a Tok. Crea tu perfil con <b>{{EMAIL}}</b> en un paso y después eliges qué datos compartes con quien te invitó.'
     }
   };
 
   function form(kind, email, state) {
     var c = COPY[kind];
+    if (state.invited) c = Object.assign({}, c, { lead: COPY.invitada.lead });
     var h = '<div class="tok-auth" style="text-align:left">' +
       '<img class="tok-logo" src="assets/tok/tok-lockup-horizontal-sin-bajada.svg" alt="Tok">' +
       '<h2 style="text-align:center">' + c.title + '</h2>' +
@@ -113,7 +138,9 @@
   }
 
   function mount(kind, el, opts) {
-    var state = { name: nameFromEmail(opts.email), role: '', accept: false, busy: false, error: '', via: kind === 'persona' ? currentVia(Date.now()) : null };
+    // Con link de un profesional no se busca una inscripción: se crea el perfil y después se elige qué compartir.
+    var invited = kind === 'persona' && !!currentInvite(Date.now());
+    var state = { name: nameFromEmail(opts.email), role: '', accept: false, busy: false, error: '', invited: invited, via: kind === 'persona' && !invited ? currentVia(Date.now()) : null };
     function read() {
       var n = el.querySelector('#alta-name'), r = el.querySelector('#alta-role'), a = el.querySelector('#alta-accept');
       state.name = n ? n.value : state.name; state.role = r ? r.value : state.role; state.accept = !!(a && a.checked);
@@ -148,12 +175,13 @@
   var api = {
     TERMS_VERSION: TERMS_VERSION, ROLES: ROLES, nameFromEmail: nameFromEmail, validate: validate, friendlyError: friendlyError, form: form,
     VIA_KEY: VIA_KEY, parseVia: parseVia, viaFrom: viaFrom, noInvite: noInvite,
+    INVITE_KEY: INVITE_KEY, parseInvite: parseInvite, inviteFrom: inviteFrom, currentInvite: currentInvite, forgetInvite: forgetInvite,
     persona: function (el, opts) { mount('persona', el, opts); },
     profesional: function (el, opts) { mount('profesional', el, opts); }
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else {
     root.SizigiaAlta = api;
-    if (root.location) rememberVia(root.location.search, Date.now());
+    if (root.location) { rememberVia(root.location.search, Date.now()); rememberInvite(root.location.search, Date.now()); }
   }
 })(typeof window !== 'undefined' ? window : this);

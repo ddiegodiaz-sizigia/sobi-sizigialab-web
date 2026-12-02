@@ -82,10 +82,12 @@
     }).filter(Boolean);
   }
 
-  // "Lo que viene": máximo tres pendientes concretos, cada uno con su destino. in: { unread, meals: {meals, logged}|null, profileMissing }
+  // "Lo que viene": máximo tres pendientes concretos, cada uno con su destino. in: { invite: {name}|null, unread, meals: {meals, logged}|null, profileMissing }
   function upcoming(input) {
     input = input || {};
     var out = [], n = Number(input.unread) || 0, m = input.meals;
+    // Invitación de un profesional por link (mi-equipo.js): va primero, es la razón por la que la persona llegó.
+    if (input.invite && input.invite.name) out.push({ key: 'invitacion', text: input.invite.name + ' te invitó a su equipo: elige qué le compartes', space: 'equipo', sub: 'equipo' });
     if (n > 0) out.push({ key: 'mensajes', text: n === 1 ? 'Tienes un mensaje nuevo de tu equipo' : 'Tienes ' + n + ' mensajes nuevos de tu equipo', space: 'equipo', sub: 'equipo' });
     if (m && m.meals > 0 && m.logged < m.meals) out.push({ key: 'comidas', text: m.logged ? 'Registraste ' + m.logged + ' de ' + m.meals + ' comidas de tu plan de hoy' : 'Tu plan de hoy tiene ' + m.meals + (m.meals === 1 ? ' comida' : ' comidas') + ' por registrar', space: 'cuerpo', sub: 'nutricion' });
     if (input.profileMissing) out.push({ key: 'perfil', text: 'Completa tu perfil para ajustar tus referencias', space: 'equipo', sub: 'perfil' });
@@ -199,7 +201,7 @@
       : '<button class="v2-cta" onclick="SizigiaDiario.open()">Registrar mi ' + what + '<small>Menos de 30 segundos</small></button>';
     h += tiles();
     h += '<button class="v2-link" onclick="SizigiaHoy.go(\'historia\',\'tendencias\')">Ver mis tendencias →</button>';
-    var next = upcoming({ unread: unread(), meals: root.SizigiaNutricion ? root.SizigiaNutricion.todaySummary() : null, profileMissing: root.SizigiaPerfil ? root.SizigiaPerfil.missing() : !!(state.profile && !state.profile.sex) });
+    var next = upcoming({ invite: root.SizigiaEquipo && root.SizigiaEquipo.pendingInvite ? root.SizigiaEquipo.pendingInvite() : null, unread: unread(), meals: root.SizigiaNutricion ? root.SizigiaNutricion.todaySummary() : null, profileMissing: root.SizigiaPerfil ? root.SizigiaPerfil.missing() : !!(state.profile && !state.profile.sex) });
     if (next.length) h += '<h3 class="v2-h3">Lo que viene</h3><div class="v2-next">' + next.map(function (x) {
       return '<button type="button" onclick="SizigiaHoy.go(\'' + x.space + '\',\'' + x.sub + '\')"><span>' + E(x.text) + '</span><span aria-hidden="true">›</span></button>';
     }).join('') + '</div>';
