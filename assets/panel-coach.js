@@ -302,6 +302,7 @@
       if (res.error) { console.warn('end_care_link', res.error); ui.flash = 'No se pudo quitar. Intenta de nuevo en un momento.'; return render(); }
     }
     ui.rows = ui.rows.filter(function (x) { return x.id !== id; }); ui.open = null;
+    if (root.SizigiaLimites) root.SizigiaLimites.released(); // libera un cupo del plan (assets/limites.js)
     ui.flash = r.name + ' ya no está en tu panel.'; render();
   }
 

@@ -82,14 +82,26 @@
     return null;
   }
 
-  var core = { ROLES: ROLES, SCOPES: SCOPES, normalizeScopes: normalizeScopes, validateInvite: validateInvite, consentBody: consentBody, teamFromLinks: teamFromLinks, groupAccessLog: groupAccessLog, waLink: waLink, inviteOffer: inviteOffer, validateAccept: validateAccept };
+  // Estado del profesional para la persona. Pausado = el plan del profesional bajó (20261209_limites_plan.sql): no ve tus datos;
+  // puede volver a verlos si te mantiene en su plan, salvo que digas que no.
+  function linkState(p) {
+    if (p.active) return { kind: 'active', at: p.active.granted_at };
+    var h = p.history[0];
+    if (!h || !h.revoked_at) return { kind: 'none', at: null };
+    if (h.ended_by_plan && !h.plan_declined_at) return { kind: 'paused', at: h.revoked_at };
+    return { kind: h.ended_by_professional ? 'closed_pro' : 'revoked', at: h.revoked_at };
+  }
+  // El profesional no tiene cupo en su plan (mismo texto que noRoomText de assets/limites.js).
+  function noRoomText(name) { return name + ' no puede sumar más personas a su panel por ahora. No se compartió ningún dato tuyo. Avísale para que haga espacio y vuelve a abrir el link.'; }
+
+  var core = { linkState: linkState, noRoomText: noRoomText, ROLES: ROLES, SCOPES: SCOPES, normalizeScopes: normalizeScopes, validateInvite: validateInvite, consentBody: consentBody, teamFromLinks: teamFromLinks, groupAccessLog: groupAccessLog, waLink: waLink, inviteOffer: inviteOffer, validateAccept: validateAccept };
   if (typeof module !== 'undefined' && module.exports) { module.exports = core; return; }
 
   // ---------- Pantalla ----------
   var data = { loaded: false, loading: false, team: [], log: [], consent: null, error: '' };
   // flow: { proId|null (invitación nueva), invite:{email,name,role}, scopes:[], step:'pick'|'consent', checked, busy, error }
   var flow = null;
-  // inv: invitación de un profesional por link (?i=, guardada por registro-abierto.js). status: loading | ok | invalid | own | error
+  // inv: invitación de un profesional por link (?i=, guardada por registro-abierto.js). status: loading | ok | invalid | own | full (sin cupo) | error
   var inv = null;
   var E = function (s) { return escapeHtml(s == null ? '' : String(s)); };
   var css = '.eq-pro{padding:12px 0;border-top:1px solid var(--line)}.eq-pro:first-of-type{border-top:0}.eq-head{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:flex-start}' +
@@ -109,6 +121,7 @@
       { link_id: 'l4', professional_id: 'p4', name: 'Valentina Mora', role: 'psicologo', email: 'valentina@ejemplo.cl', has_account: true, scopes: ['salud_mental', 'equipo'], consent_version: 'v3-borrador', granted_at: iso(now - 20 * d), revoked_at: null },
       { link_id: 'l1', professional_id: 'p1', name: 'Paula Rojas', role: 'kinesiologo', email: 'paula@ejemplo.cl', has_account: true, scopes: ['semaforo', 'lesiones', 'equipo'], consent_version: 'v3-borrador', granted_at: iso(now - 9 * d), revoked_at: null },
       { link_id: 'l0', professional_id: 'p1', name: 'Paula Rojas', role: 'kinesiologo', email: 'paula@ejemplo.cl', has_account: true, scopes: ['lesiones'], consent_version: 'v3-borrador', granted_at: iso(now - 12 * d), revoked_at: iso(now - 9 * d) },
+      { link_id: 'l5', professional_id: 'p5', name: 'Javiera Paz', role: 'nutricionista', email: 'javiera@ejemplo.cl', has_account: true, scopes: ['nutricion', 'equipo'], consent_version: 'v3-borrador', granted_at: iso(now - 40 * d), revoked_at: iso(now - 3 * d), ended_by_plan: true, plan_declined_at: null },
       { link_id: 'l2', professional_id: 'p2', name: 'Tomás Fuentes', role: 'entrenador', email: 'tomas@ejemplo.cl', has_account: false, scopes: ['semaforo', 'lesiones', 'equipo'], consent_version: 'v3-borrador', granted_at: iso(now - 2 * d), revoked_at: null }
     ];
     var log = [];
@@ -194,7 +207,7 @@
     var r = await supabaseClient.rpc('care_invite_info', { p_code: code });
     if (r.error) { console.warn('care_invite_info', r.error); inv.status = 'error'; }
     else if (!(r.data || []).length) inv.status = 'invalid';
-    else { inv.info = r.data[0]; inv.status = inv.info.own ? 'own' : 'ok'; }
+    else { inv.info = r.data[0]; inv.status = inv.info.own ? 'own' : inv.info.no_room ? 'full' : 'ok'; }
     render();
   }
   function pendingInvite() {
@@ -208,6 +221,7 @@
     var box = function (inner) { return '<div class="eq-box" style="margin-bottom:12px;border-color:var(--accent,#0d9488)">' + inner + '</div>'; };
     if (inv.status === 'invalid') return box('<b>Este link de invitación ya no está activo.</b><div class="eq-meta">Pídele uno nuevo a tu profesional.</div><button class="btn small" style="margin-top:8px" onclick="SizigiaEquipo.dismissInvite()">Cerrar</button>');
     if (inv.status === 'own') return box('<b>Este es tu propio link de invitación.</b><div class="eq-meta">Mándalo a tus personas desde tu panel del equipo.</div><button class="btn small" style="margin-top:8px" onclick="SizigiaEquipo.dismissInvite()">Cerrar</button>');
+    if (inv.status === 'full') return box('<b>' + E(noRoomText(inv.info.name)) + '</b><button class="btn small" style="margin-top:8px" onclick="SizigiaEquipo.dismissInvite()">Cerrar</button>');
     if (inv.status === 'error') return box('<b>No se pudo abrir la invitación.</b> <button class="btn small" onclick="SizigiaEquipo.retryInvite()">Reintentar</button>');
     var i = inv.info;
     return box('<b>' + E(i.name) + '</b> <span class="eq-meta">(' + E((ROLES[i.role] || i.role || '').toLowerCase()) + ')</span> te invitó a su equipo en Tok.' +
@@ -228,10 +242,12 @@
 
   function proRow(p) {
     var a = p.active, h = '<div class="eq-pro"><div class="eq-head"><div><strong>' + E(p.name) + '</strong> <span class="eq-meta">· ' + E(ROLES[p.role] || p.role) + '</span>';
-    h += '<div class="eq-meta">' + (a ? 'Con acceso desde el ' + fmtDate(a.granted_at.slice(0, 10)) : 'Sin acceso' + (p.history[0] && p.history[0].revoked_at ? (p.history[0].ended_by_professional ? ' · ' + E(p.name) + ' cerró el acceso el ' : ' · retirado el ') + fmtDate(p.history[0].revoked_at.slice(0, 10)) : '')) +
+    var ls = linkState(p), day = ls.at ? fmtDate(String(ls.at).slice(0, 10)) : '';
+    h += '<div class="eq-meta">' + (ls.kind === 'active' ? 'Con acceso desde el ' + day : ls.kind === 'paused' ? 'En pausa desde el ' + day + ': cambió el plan de ' + E(p.name) + ' y no ve tus datos. Puede volver a verlos si te mantiene en su plan.' : 'Sin acceso' + (ls.kind === 'closed_pro' ? ' · ' + E(p.name) + ' cerró el acceso el ' + day : ls.kind === 'revoked' ? ' · retirado el ' + day : '')) +
       (p.hasAccount ? '' : ' · <span title="Aún no entra a equipo.html con su correo">todavía no activa su cuenta</span>') + '</div></div>';
     h += '<div style="display:flex;gap:6px;flex-wrap:wrap">';
     if (a) h += '<button class="btn small" onclick="SizigiaEquipo.edit(\'' + E(p.id) + '\')">Cambiar permisos</button><button class="btn small danger" onclick="SizigiaEquipo.revoke(\'' + E(p.id) + '\')">Retirar acceso</button>';
+    else if (ls.kind === 'paused') h += '<button class="btn small danger" onclick="SizigiaEquipo.decline(\'' + E(p.id) + '\')">No volver a compartir</button>';
     else h += '<button class="btn small primary" onclick="SizigiaEquipo.edit(\'' + E(p.id) + '\')">Dar acceso</button>';
     h += '</div></div>';
     if (a) h += scopeTags(a.scopes);
@@ -299,7 +315,7 @@
       flow = null; reload();
     } catch (e) {
       console.warn('grant', e);
-      flow.busy = false; flow.error = 'No se pudo guardar el permiso. Revisa los datos e intenta de nuevo.'; render();
+      flow.busy = false; flow.error = /cupo lleno/.test(e && e.message || '') ? noRoomText(flow.proId && find(flow.proId) ? find(flow.proId).name : flow.invite.name.trim()) : 'No se pudo guardar el permiso. Revisa los datos e intenta de nuevo.'; render();
     }
   }
   async function acceptInvite(scopes) {
@@ -312,12 +328,21 @@
       var r = await supabaseClient.rpc('accept_care_invite', { p_code: flow.code, p_scopes: scopes, p_consent_version: data.consent.version, p_accepted: true });
       if (r.error) {
         console.warn('accept_care_invite', r.error);
-        flow.busy = false; flow.error = /link invalido/.test(r.error.message) ? 'Este link ya no está activo. Pídele uno nuevo a ' + i.name + '.' : 'No se pudo guardar el permiso. Intenta de nuevo.'; return render();
+        flow.busy = false; flow.error = /link invalido/.test(r.error.message) ? 'Este link ya no está activo. Pídele uno nuevo a ' + i.name + '.' : /cupo lleno/.test(r.error.message) ? noRoomText(i.name) : 'No se pudo guardar el permiso. Intenta de nuevo.'; return render();
       }
     }
     if (root.SizigiaAlta && root.SizigiaAlta.forgetInvite) root.SizigiaAlta.forgetInvite();
     inv = null; flow = null;
     if (isDemoMode || !currentPatientId) render(); else reload();
+  }
+  // Pausado por el plan: la persona decide que no vuelva (revoke_care_link deja plan_declined_at).
+  async function decline(id) {
+    var p = find(id);
+    if (!p || !window.confirm('¿No volver a compartir con ' + p.name + '? No podrá reactivar tu acceso; para volver, tendrías que darle acceso de nuevo.')) return;
+    if (isDemoMode || !currentPatientId) { var now = new Date().toISOString(); data.team.forEach(function (r) { if (r.professional_id === id && r.ended_by_plan) r.plan_declined_at = now; }); return render(); }
+    var r = await supabaseClient.rpc('revoke_care_link', { p_professional: id });
+    if (r.error) { alert('No se pudo guardar. Intenta de nuevo.'); return; }
+    reload();
   }
   async function revoke(id) {
     var p = find(id);
@@ -330,7 +355,7 @@
 
   root.SizigiaEquipo = Object.assign({}, core, {
     tab: tab, reload: reload, invite: invite, edit: edit, pendingInvite: pendingInvite, reviewInvite: reviewInvite, dismissInvite: dismissInvite,
-    retryInvite: function () { inv = null; render(); }, toggleScope: toggleScope, next: next, confirm: confirm, revoke: revoke,
+    retryInvite: function () { inv = null; render(); }, toggleScope: toggleScope, next: next, confirm: confirm, revoke: revoke, decline: decline,
     cancel: function () { flow = null; render(); },
     back: function () { flow.step = 'pick'; flow.error = ''; render(); },
     setChecked: function (v) { flow.checked = v; render(); },

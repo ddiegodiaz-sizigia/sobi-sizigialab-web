@@ -20,6 +20,7 @@
 <script src="assets/caso.js"></script>
 <script src="assets/registro-abierto.js"></script>
 <script src="assets/mi-equipo.js"></script>
+<script src="assets/limites.js"></script>
 <script src="assets/invitar.js"></script>
 <style>
   :root { --ink:#131a17; --muted:#6b7280; --line:#e6e4e1; --accent:#0d9488; --canvas:#faf9f7; --paper:#fffffe; }
@@ -78,7 +79,8 @@ async function boot() {
     const feed = SizigiaCoach.demoFeed(SizigiaCoach.localISO(new Date()));
     SizigiaFicha.mount({ el: fichaEl, demo: true, linked: SizigiaFicha.demoLinked(feed), panelIds: feed.map(p => p.patient_id) });
     SizigiaCaso.mountInbox({ demo: true });
-    SizigiaInvitar.mount({ demo: true, origin: location.origin });
+    // ?demo=1&plan=pausa (plan bajó: elegir a quién mantener) o &plan=lleno (cupo Gratis lleno). Sin plan: Pro 15 con 12 personas.
+    SizigiaInvitar.mount({ demo: true, origin: location.origin, demoPlan: new URLSearchParams(location.search).get('plan') });
     return SizigiaCoach.mount({ el: app, sb: null, demo: true, email: 'coach@ejemplo.cl', link, feed });
   }
   const { data } = await sb.auth.getSession();
