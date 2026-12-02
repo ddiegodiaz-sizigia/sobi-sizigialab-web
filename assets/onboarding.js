@@ -84,6 +84,12 @@
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(s.email || '').trim())) return ERRORS.correo;
       if (!s.terms) return ERRORS.terms;
     }
+    if (step === 'cuenta-sesion') { // ya entró con su correo; sin cuenta pide nombre y términos
+      if (s.hasAccount) return '';
+      var nm = String(s.name || '').trim();
+      if (nm.length < 2 || nm.length > 80) return ERRORS.nombre;
+      if (!s.terms) return ERRORS.terms;
+    }
     return '';
   }
 
@@ -166,6 +172,9 @@
   function screen(s, ctx) {
     ctx = ctx || {};
     var st = s.step, P, i;
+    if (st === 'inicio' && ctx.session) return head(ctx.session.name ? 'Hola, ' + ctx.session.name.split(' ')[0] : 'Te damos la bienvenida', 'Armemos tu punto de partida',
+      'Antes de entrar, unas preguntas cortas, una por pantalla. Al final ves tu rueda y un plan de 4 semanas hecho para ti. Toma menos de 3 minutos.') +
+      cta('Empezar') + (ctx.session.account ? '<p class="ob-alt"><a href="rueda_final.html">Ahora no, ir a Mi perfil</a></p>' : '');
     if (st === 'inicio') return head('Empiezo por mi cuenta', 'Armemos tu punto de partida',
       'Unas preguntas cortas, una por pantalla. Al final ves tu rueda y un plan de 4 semanas hecho para ti. Toma menos de 3 minutos.') +
       '<p class="ob-note">Tus respuestas quedan solo en este navegador hasta que crees tu cuenta.</p>' + cta('Empezar') +
@@ -230,6 +239,14 @@
       if (s.done) return head('Listo', 'Tu plan quedó guardado', ctx.demo ? 'Esto es una demo: en la versión real aquí entras a Mi perfil con tus 2 hábitos ya cargados en tu registro diario' +
           (s.program && Programs && Programs.program(s.program.id) ? ' y tu programa "' + Programs.program(s.program.id).title + '" en Hoy.' : '.') : 'Te llevamos a Mi perfil.') +
         (ctx.demo ? cta('Empezar de nuevo', 'reset') : '');
+      // Ya entró con su correo (viene de Mi perfil o de la tarjeta en Hoy): sin código. Si ya tiene cuenta, tampoco nombre ni términos.
+      if (ctx.session) return head('Último paso', 'Guarda tu plan', 'Entraste con ' + ctx.session.email + '.') +
+        (ctx.session.account ? '' :
+          '<label class="ob-field"><span>Tu nombre</span><input data-field="name" autocomplete="name" maxlength="80" value="' + E(s.name) + '"></label>' +
+          '<label class="ob-accept"><input type="checkbox" data-field="terms"' + (s.terms ? ' checked' : '') + '> <span>' + E(TERMS_TEXT) + '</span></label>' +
+          '<p class="ob-legal">Texto en revisión legal (' + TERMS_VERSION + ').</p>') +
+        (ctx.error ? '<p class="ob-err">' + E(ctx.error) + '</p>' : '') + cta(ctx.busy ? 'Guardando…' : 'Guardar mi plan', 'save', ctx.busy) +
+        '<button type="button" class="ob-skip" data-act="signout">Usar otro correo</button>';
       if (!s.codeSent) return head('Último paso', 'Guarda tu plan con tu correo', 'Te mandamos un código de 8 dígitos. Sin contraseña.') +
         '<label class="ob-field"><span>Tu nombre</span><input data-field="name" autocomplete="name" maxlength="80" value="' + E(s.name) + '"></label>' +
         '<label class="ob-field"><span>Correo</span><input data-field="email" type="email" autocomplete="email" inputmode="email" value="' + E(s.email) + '"></label>' +
@@ -355,6 +372,13 @@
       if (act === 'send') return send();
       if (act === 'verify') return verify();
       if (act === 'resend') { s.codeSent = false; ctx.code = ''; persist(); return draw(); }
+      if (act === 'save') {
+        var se = validate('cuenta-sesion', { name: s.name, terms: s.terms, hasAccount: !!ctx.session.account }, now());
+        if (se) { ctx.error = se; return draw(); }
+        if (!ctx.session.account) s.name = String(s.name || '').trim();
+        return finish();
+      }
+      if (act === 'signout') { ctx.session = null; s.codeSent = false; s.email = ''; persist(); return client.auth.signOut().then(draw, draw); }
     });
     el.addEventListener('change', function (ev) {
       var f = ev.target.getAttribute('data-field'); if (!f) return;
@@ -375,11 +399,19 @@
     if (s.step === 'armando') s.step = 'plan';
     if (s.step === 'cuenta' && !s.email) s.codeSent = false;
     draw(); track(s.step);
-    // Volvió desde el link del correo con sesión abierta: terminar sin pedir el código.
-    if (!ctx.demo && client && s.step === 'cuenta' && s.codeSent && !s.done && s.terms) {
+    if (!ctx.demo && client) {
       client.auth.getSession().then(function (r) {
-        var sess = r && r.data && r.data.session;
-        if (sess && sess.user && String(sess.user.email || '').toLowerCase() === s.email) finish();
+        var sess = r && r.data && r.data.session, mail = sess && sess.user ? String(sess.user.email || '').toLowerCase() : '';
+        if (!mail) return;
+        // Volvió desde el link del correo con sesión abierta: terminar sin pedir el código.
+        if (s.step === 'cuenta' && s.codeSent && !s.done && s.terms && mail === s.email) return finish();
+        // Ya entró con su correo (Mi perfil la manda aquí si no tiene cuenta, o la tarjeta "Arma tu plan" en Hoy): no se pide código.
+        ctx.session = { email: mail, name: '' };
+        s.email = mail; persist();
+        client.from('patients').select('name').eq('auth_user_id', sess.user.id).maybeSingle().then(function (p) {
+          if (p && p.data) { ctx.session.account = true; ctx.session.name = String(p.data.name || '').trim(); }
+          draw();
+        }, draw);
       });
     }
     return { state: function () { return s; } };

@@ -5,6 +5,7 @@
    El link del correo vuelve sin parámetros, así que la puerta se guarda en localStorage (tok_via, 24 h) al cargar la página.
    Si entró por "me invitó mi equipo" y llega aquí, no había inscripción con su correo (rueda_final ya intentó reclamarla):
    se le dice eso antes de ofrecerle crear su perfil.
+   Persona nueva sin invitación (link ?i= o inscripción): se manda a bienvenida.html (onboarding), no se crea la cuenta en un paso (02-12).
    Migración: supabase/migrations/20261130_registro_abierto.sql. Prueba: tests/registro-abierto.test.mjs. */
 (function (root) {
   var TERMS_VERSION = 'registro-v0-borrador';
@@ -137,6 +138,10 @@
     return h;
   }
 
+  // Persona nueva que no viene invitada: Mi perfil no crea la cuenta en un paso, la manda al onboarding (bienvenida.html).
+  var ONBOARDING_URL = 'bienvenida.html';
+  function toOnboarding(kind, state) { return kind === 'persona' && !state.invited && state.via !== 'equipo'; }
+
   function mount(kind, el, opts) {
     // Con link de un profesional no se busca una inscripción: se crea el perfil y después se elige qué compartir.
     var invited = kind === 'persona' && !!currentInvite(Date.now());
@@ -152,6 +157,8 @@
         el.querySelector('#alta-solo').onclick = function (ev) { ev.preventDefault(); state.via = 'solo'; draw(); };
         return;
       }
+      // Llegó sola (sin invitación ni equipo): va al onboarding, que ya la reconoce con su sesión y no pide código.
+      if (toOnboarding(kind, state)) { el.innerHTML = '<div class="tok-auth"><p>Preparando tus preguntas…</p></div>'; (opts.go || function (u) { root.location.href = u; })(ONBOARDING_URL); return; }
       el.innerHTML = form(kind, opts.email, state);
       el.querySelector('#alta-go').onclick = submit;
       el.querySelector('#alta-out').onclick = function (ev) { ev.preventDefault(); opts.sb.auth.signOut().then(function () { location.reload(); }); };
@@ -174,7 +181,7 @@
 
   var api = {
     TERMS_VERSION: TERMS_VERSION, ROLES: ROLES, nameFromEmail: nameFromEmail, validate: validate, friendlyError: friendlyError, form: form,
-    VIA_KEY: VIA_KEY, parseVia: parseVia, viaFrom: viaFrom, noInvite: noInvite,
+    VIA_KEY: VIA_KEY, ONBOARDING_URL: ONBOARDING_URL, toOnboarding: toOnboarding, parseVia: parseVia, viaFrom: viaFrom, noInvite: noInvite,
     INVITE_KEY: INVITE_KEY, parseInvite: parseInvite, inviteFrom: inviteFrom, currentInvite: currentInvite, forgetInvite: forgetInvite,
     persona: function (el, opts) { mount('persona', el, opts); },
     profesional: function (el, opts) { mount('profesional', el, opts); }
