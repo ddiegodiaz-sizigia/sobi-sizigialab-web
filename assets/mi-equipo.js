@@ -69,13 +69,28 @@
     return 'https://wa.me/?text=' + encodeURIComponent(t);
   }
 
-  var core = { ROLES: ROLES, SCOPES: SCOPES, normalizeScopes: normalizeScopes, validateInvite: validateInvite, consentBody: consentBody, teamFromLinks: teamFromLinks, groupAccessLog: groupAccessLog, waLink: waLink };
+  // Invitación de un profesional (care_invite_info): se ofrece lo que pide más lo que la persona ya le comparte, todo marcado.
+  // La persona puede desmarcar; nunca sumar algo que el profesional no pidió (accept_care_invite lo rechaza igual).
+  function inviteOffer(info) {
+    var allowed = normalizeScopes((info && info.scopes || []).concat(info && info.current_scopes || []));
+    return { allowed: allowed, selected: allowed.slice(), already: normalizeScopes(info && info.current_scopes) };
+  }
+  function validateAccept(chosen, allowed) {
+    var c = normalizeScopes(chosen);
+    if (!c.length) return 'Elige al menos un dato para compartir.';
+    if (c.some(function (k) { return (allowed || []).indexOf(k) < 0; })) return 'Ese dato no está en lo que te pidieron.';
+    return null;
+  }
+
+  var core = { ROLES: ROLES, SCOPES: SCOPES, normalizeScopes: normalizeScopes, validateInvite: validateInvite, consentBody: consentBody, teamFromLinks: teamFromLinks, groupAccessLog: groupAccessLog, waLink: waLink, inviteOffer: inviteOffer, validateAccept: validateAccept };
   if (typeof module !== 'undefined' && module.exports) { module.exports = core; return; }
 
   // ---------- Pantalla ----------
   var data = { loaded: false, loading: false, team: [], log: [], consent: null, error: '' };
   // flow: { proId|null (invitación nueva), invite:{email,name,role}, scopes:[], step:'pick'|'consent', checked, busy, error }
   var flow = null;
+  // inv: invitación de un profesional por link (?i=, guardada por registro-abierto.js). status: loading | ok | invalid | own | error
+  var inv = null;
   var E = function (s) { return escapeHtml(s == null ? '' : String(s)); };
   var css = '.eq-pro{padding:12px 0;border-top:1px solid var(--line)}.eq-pro:first-of-type{border-top:0}.eq-head{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:flex-start}' +
     '.eq-meta{font-size:14px;color:var(--muted);margin-top:2px;line-height:1.5}.eq-scopes{display:flex;flex-wrap:wrap;gap:5px;margin-top:6px}' +
@@ -124,8 +139,8 @@
   function scopeTags(scopes) {
     return '<div class="eq-scopes">' + normalizeScopes(scopes).map(function (k) { var s = SCOPE_BY[k]; return '<span class="eq-tag' + (s.live ? '' : ' soon') + '" title="' + (s.live ? 'Lo ve hoy en su pantalla' : 'Permiso guardado; su pantalla aún no lo muestra') + '">' + E(s.label) + '</span>'; }).join('') + '</div>';
   }
-  function scopePicker(selected) {
-    return SCOPES.map(function (s) {
+  function scopePicker(selected, allowed) {
+    return SCOPES.filter(function (s) { return !allowed || allowed.indexOf(s.key) >= 0; }).map(function (s) {
       var on = selected.indexOf(s.key) >= 0;
       return '<label class="eq-opt"><input type="checkbox" class="eq-scope" value="' + s.key + '"' + (on ? ' checked' : '') + ' onchange="SizigiaEquipo.toggleScope(this)">' +
         '<span><b>' + E(s.label) + '</b>' + (s.live ? '<span class="eq-live">Visible hoy</span>' : '<span class="eq-soon">Próximamente</span>') + '<small>' + E(s.desc) + (s.sensitive ? '. Dato especialmente sensible: compártelo solo si es necesario.' : '') + '</small></span></label>';
@@ -154,8 +169,9 @@
           '<select id="eq_role" onchange="SizigiaEquipo.setInvite(\'role\',this.value)"><option value="">Rol…</option>' + Object.keys(ROLES).map(function (k) { return '<option value="' + k + '"' + (iv.role === k ? ' selected' : '') + '>' + ROLES[k] + '</option>'; }).join('') + '</select></div>';
       }
       h += '<div class="eq-meta" style="margin:6px 0 2px">"Próximamente": el permiso queda guardado, pero la pantalla del profesional todavía no muestra ese dato.</div>';
-      h += scopePicker(flow.scopes);
-      h += '<div style="display:flex;gap:8px;margin-top:10px"><button class="btn small primary" onclick="SizigiaEquipo.next()">Continuar</button><button class="btn small" onclick="SizigiaEquipo.cancel()">Cancelar</button></div>';
+      if (flow.code) h += '<div class="eq-meta" style="margin:6px 0 2px">' + E(pro.name) + ' te pide estos datos. Desmarca lo que no quieras compartir.' + (flow.already.length ? ' Lo que ya le compartías sigue marcado.' : '') + '</div>';
+      h += scopePicker(flow.scopes, flow.allowed);
+      h += '<div style="display:flex;gap:8px;margin-top:10px"><button class="btn small primary" onclick="SizigiaEquipo.next()">Continuar</button><button class="btn small" onclick="SizigiaEquipo.cancel()">' + (flow.code ? 'Ahora no' : 'Cancelar') + '</button></div>';
     } else {
       var p = pro || { name: flow.invite.name.trim(), role: flow.invite.role };
       h += '<h4 style="margin:0 0 8px">Permiso para ' + E(p.name) + '</h4>' + consentHTML(p);
@@ -165,9 +181,54 @@
     return h + '</div>';
   }
 
+  // ---------- Invitación por link ----------
+  function inviteCode() { return root.SizigiaAlta && root.SizigiaAlta.currentInvite ? root.SizigiaAlta.currentInvite(Date.now()) : null; }
+  function demoInvite() { return { professional_id: 'demo-inv', name: 'Camila Reyes', role: 'entrenador', scopes: ['semaforo', 'lesiones', 'equipo'], current_scopes: [], own: false }; }
+  // Pide los datos de la invitación una vez. Hoy (hoy.js) lo usa para "Lo que viene".
+  async function loadInvite() {
+    var code = inviteCode();
+    if (!code) { inv = null; return; }
+    if (inv && inv.code === code) return;
+    inv = { code: code, status: 'loading', info: null };
+    if (isDemoMode || !currentPatientId) { inv.status = 'ok'; inv.info = demoInvite(); return; }
+    var r = await supabaseClient.rpc('care_invite_info', { p_code: code });
+    if (r.error) { console.warn('care_invite_info', r.error); inv.status = 'error'; }
+    else if (!(r.data || []).length) inv.status = 'invalid';
+    else { inv.info = r.data[0]; inv.status = inv.info.own ? 'own' : 'ok'; }
+    render();
+  }
+  function pendingInvite() {
+    if (!inv || inv.code !== inviteCode()) loadInvite();
+    return inv && inv.status === 'ok' ? { name: inv.info.name, role: inv.info.role } : null;
+  }
+  function inviteHTML() {
+    pendingInvite();
+    if (flow && flow.code) return flowBox(inv.info);
+    if (!inv || inv.status === 'loading') return '';
+    var box = function (inner) { return '<div class="eq-box" style="margin-bottom:12px;border-color:var(--accent,#0d9488)">' + inner + '</div>'; };
+    if (inv.status === 'invalid') return box('<b>Este link de invitación ya no está activo.</b><div class="eq-meta">Pídele uno nuevo a tu profesional.</div><button class="btn small" style="margin-top:8px" onclick="SizigiaEquipo.dismissInvite()">Cerrar</button>');
+    if (inv.status === 'own') return box('<b>Este es tu propio link de invitación.</b><div class="eq-meta">Mándalo a tus personas desde tu panel del equipo.</div><button class="btn small" style="margin-top:8px" onclick="SizigiaEquipo.dismissInvite()">Cerrar</button>');
+    if (inv.status === 'error') return box('<b>No se pudo abrir la invitación.</b> <button class="btn small" onclick="SizigiaEquipo.retryInvite()">Reintentar</button>');
+    var i = inv.info;
+    return box('<b>' + E(i.name) + '</b> <span class="eq-meta">(' + E((ROLES[i.role] || i.role || '').toLowerCase()) + ')</span> te invitó a su equipo en Tok.' +
+      '<div class="eq-meta">Pide ver: ' + normalizeScopes(i.scopes).map(function (k) { return E(SCOPE_BY[k].label); }).join(', ') + '. Tú eliges qué le compartes y puedes retirarlo cuando quieras.</div>' +
+      '<div style="display:flex;gap:8px;margin-top:10px"><button class="btn small primary" onclick="SizigiaEquipo.reviewInvite()">Elegir qué comparto</button><button class="btn small" onclick="SizigiaEquipo.dismissInvite()">Ahora no</button></div>');
+  }
+  function reviewInvite() {
+    if (!inv || inv.status !== 'ok') return;
+    var o = inviteOffer(inv.info);
+    flow = { code: inv.code, proId: null, invite: null, allowed: o.allowed, already: o.already, scopes: o.selected, step: 'pick', checked: false, busy: false, error: '' };
+    render();
+  }
+  function dismissInvite() {
+    if (inv && inv.status === 'ok' && !window.confirm('¿Descartar la invitación de ' + inv.info.name + '? Si cambias de opinión, pídele el link de nuevo.')) return;
+    if (root.SizigiaAlta && root.SizigiaAlta.forgetInvite) root.SizigiaAlta.forgetInvite();
+    inv = null; if (flow && flow.code) flow = null; render();
+  }
+
   function proRow(p) {
     var a = p.active, h = '<div class="eq-pro"><div class="eq-head"><div><strong>' + E(p.name) + '</strong> <span class="eq-meta">· ' + E(ROLES[p.role] || p.role) + '</span>';
-    h += '<div class="eq-meta">' + (a ? 'Con acceso desde el ' + fmtDate(a.granted_at.slice(0, 10)) : 'Sin acceso' + (p.history[0] && p.history[0].revoked_at ? ' · retirado el ' + fmtDate(p.history[0].revoked_at.slice(0, 10)) : '')) +
+    h += '<div class="eq-meta">' + (a ? 'Con acceso desde el ' + fmtDate(a.granted_at.slice(0, 10)) : 'Sin acceso' + (p.history[0] && p.history[0].revoked_at ? (p.history[0].ended_by_professional ? ' · ' + E(p.name) + ' cerró el acceso el ' : ' · retirado el ') + fmtDate(p.history[0].revoked_at.slice(0, 10)) : '')) +
       (p.hasAccount ? '' : ' · <span title="Aún no entra a equipo.html con su correo">todavía no activa su cuenta</span>') + '</div></div>';
     h += '<div style="display:flex;gap:6px;flex-wrap:wrap">';
     if (a) h += '<button class="btn small" onclick="SizigiaEquipo.edit(\'' + E(p.id) + '\')">Cambiar permisos</button><button class="btn small danger" onclick="SizigiaEquipo.revoke(\'' + E(p.id) + '\')">Retirar acceso</button>';
@@ -186,10 +247,11 @@
     var h = '<div class="card" style="margin-bottom:16px"><h3>Mi equipo y permisos</h3><div class="card-sub">Tu historia es tuya. Tú decides qué profesional ve qué dato, y puedes cambiarlo o retirarlo cuando quieras. Cada consulta queda registrada abajo. La organización que administra tu cuenta accede a tu ficha por su rol, aparte de estos permisos.</div>';
     if (isDemoMode) h += '<div class="eq-meta">Modo demo: los cambios no se guardan. <a href="equipo.html?demo=1">Ver lo que ve tu profesional →</a></div>';
     if (data.error) return h + '<div class="eq-err">' + E(data.error) + '</div><button class="btn small" onclick="SizigiaEquipo.reload()">Reintentar</button></div>';
+    h += inviteHTML();
     var team = teamFromLinks(data.team);
     if (!team.length) h += '<div class="tc-empty">Aún no has invitado a nadie. Invita a tu coach, kinesiólogo, nutricionista, psicólogo o médico.</div>';
     h += team.map(proRow).join('');
-    if (flow && flow.proId == null) h += flowBox(null);
+    if (flow && flow.proId == null && !flow.code) h += flowBox(null);
     else h += '<div style="margin-top:12px"><button class="btn small primary" onclick="SizigiaEquipo.invite()">Invitar a un profesional</button></div>';
     h += '</div>';
     // Conversación con el equipo (assets/caso.js, se dibuja sola dentro de su tarjeta).
@@ -210,7 +272,7 @@
   function edit(id) { var p = find(id); flow = { proId: id, invite: null, scopes: p && p.active ? normalizeScopes(p.active.scopes) : ['semaforo'], step: 'pick', checked: false, busy: false, error: '' }; render(); }
   function toggleScope(el) { var k = el.value; flow.scopes = el.checked ? normalizeScopes(flow.scopes.concat([k])) : flow.scopes.filter(function (x) { return x !== k; }); }
   function next() {
-    flow.error = flow.proId ? (normalizeScopes(flow.scopes).length ? null : 'Elige al menos un dato para compartir.') : validateInvite(Object.assign({ scopes: flow.scopes }, flow.invite));
+    flow.error = flow.code ? validateAccept(flow.scopes, flow.allowed) : flow.proId ? (normalizeScopes(flow.scopes).length ? null : 'Elige al menos un dato para compartir.') : validateInvite(Object.assign({ scopes: flow.scopes }, flow.invite));
     if (!flow.error) { flow.step = 'consent'; flow.checked = false; }
     render();
   }
@@ -218,6 +280,7 @@
     if (!flow || !flow.checked || flow.busy || !data.consent) return;
     flow.busy = true; flow.error = ''; render();
     var scopes = normalizeScopes(flow.scopes);
+    if (flow.code) return acceptInvite(scopes);
     if (isDemoMode || !currentPatientId) {
       var pid = flow.proId || 'demo-' + Math.random().toString(36).slice(2, 8), now = new Date().toISOString(), prev = find(pid);
       data.team.forEach(function (r) { if (r.professional_id === pid && !r.revoked_at) r.revoked_at = now; });
@@ -239,6 +302,23 @@
       flow.busy = false; flow.error = 'No se pudo guardar el permiso. Revisa los datos e intenta de nuevo.'; render();
     }
   }
+  async function acceptInvite(scopes) {
+    var i = inv.info;
+    if (isDemoMode || !currentPatientId) {
+      var now = new Date().toISOString();
+      data.team.forEach(function (r) { if (r.professional_id === i.professional_id && !r.revoked_at) r.revoked_at = now; });
+      data.team.unshift({ link_id: 'l' + Date.now(), professional_id: i.professional_id, name: i.name, role: i.role, email: '', has_account: true, scopes: scopes, consent_version: data.consent.version, granted_at: now, revoked_at: null });
+    } else {
+      var r = await supabaseClient.rpc('accept_care_invite', { p_code: flow.code, p_scopes: scopes, p_consent_version: data.consent.version, p_accepted: true });
+      if (r.error) {
+        console.warn('accept_care_invite', r.error);
+        flow.busy = false; flow.error = /link invalido/.test(r.error.message) ? 'Este link ya no está activo. Pídele uno nuevo a ' + i.name + '.' : 'No se pudo guardar el permiso. Intenta de nuevo.'; return render();
+      }
+    }
+    if (root.SizigiaAlta && root.SizigiaAlta.forgetInvite) root.SizigiaAlta.forgetInvite();
+    inv = null; flow = null;
+    if (isDemoMode || !currentPatientId) render(); else reload();
+  }
   async function revoke(id) {
     var p = find(id);
     if (!p || !window.confirm('¿Retirar el acceso de ' + p.name + '? Se aplica al instante.')) return;
@@ -249,7 +329,8 @@
   }
 
   root.SizigiaEquipo = Object.assign({}, core, {
-    tab: tab, reload: reload, invite: invite, edit: edit, toggleScope: toggleScope, next: next, confirm: confirm, revoke: revoke,
+    tab: tab, reload: reload, invite: invite, edit: edit, pendingInvite: pendingInvite, reviewInvite: reviewInvite, dismissInvite: dismissInvite,
+    retryInvite: function () { inv = null; render(); }, toggleScope: toggleScope, next: next, confirm: confirm, revoke: revoke,
     cancel: function () { flow = null; render(); },
     back: function () { flow.step = 'pick'; flow.error = ''; render(); },
     setChecked: function (v) { flow.checked = v; render(); },

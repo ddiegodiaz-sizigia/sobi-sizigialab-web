@@ -206,7 +206,8 @@
     h += '<div class="pc-sum">' + chip('todos', s.total, 'personas') + chip('rojo', s.rojo, 'rojo') + chip('amarillo', s.amarillo, 'amarillo') + chip('gris', s.gris, 'sin datos') + chip('verde', s.verde, 'verde') +
       '<button class="pc-chip' + (f.pending ? ' on' : '') + '" onclick="SizigiaCoach.togglePending()"><b>' + s.pending + '</b> con pendientes</button>' +
       (s.adherencePct != null ? '<span class="pc-chip" style="cursor:default">Constancia del grupo: <b>' + s.adherencePct + ' %</b></span>' : '') + '</div>';
-    // Bandeja de mensajes del equipo (assets/caso.js): personas con mensajes sin leer, sin contenido.
+    // Invitar personas con un link (assets/invitar.js) y bandeja de mensajes del equipo (assets/caso.js, sin contenido).
+    if (root.SizigiaInvitar) h += root.SizigiaInvitar.html();
     if (root.SizigiaCaso) h += root.SizigiaCaso.inboxHTML();
     h += '<div class="pc-fil"><input type="search" id="pc_q" placeholder="Buscar por nombre" value="' + E(f.q) + '" oninput="SizigiaCoach.setQ(this.value)">' +
       (R && R.selectorOn && !R.selectorOn()
@@ -289,12 +290,24 @@
     if (r.habitStats.length) h += '<div class="pc-sec"><h4>Hábitos, últimas 4 semanas</h4><div class="pc-small">' + r.habitStats.map(function (x) {
       return '<div><span class="pc-bar" style="width:' + Math.max(4, x.pct * 0.8) + 'px"></span>' + E(x.habit) + ': ' + x.pct + ' %</div>';
     }).join('') + '</div></div>';
-    return h + (root.SizigiaFicha ? root.SizigiaFicha.button(r.id) : '') + msgHTML(r) + cfgHTML(r) + '</div>';
+    h += (root.SizigiaFicha ? root.SizigiaFicha.button(r.id) : '') + msgHTML(r) + cfgHTML(r);
+    // Quitar de mi panel (end_care_link): cierra el vínculo; la persona lo ve en su historial como cerrado por el profesional.
+    return h + '<div class="pc-small"><button class="btn" style="font-size:12px;padding:5px 10px" onclick="SizigiaCoach.leave(\'' + E(r.id) + '\')">Quitar de mi panel</button> Dejas de ver sus datos. Para volver, la persona tiene que darte acceso de nuevo.</div></div>';
+  }
+  async function leave(id) {
+    var r = row(id); if (!r) return;
+    if (!root.confirm('¿Quitar a ' + r.name + ' de tu panel? Dejas de ver todos sus datos y la persona lo verá en su historial.')) return;
+    if (ui.sb && !ui.demo) {
+      var res = await ui.sb.rpc('end_care_link', { p_patient: id });
+      if (res.error) { console.warn('end_care_link', res.error); ui.flash = 'No se pudo quitar. Intenta de nuevo en un momento.'; return render(); }
+    }
+    ui.rows = ui.rows.filter(function (x) { return x.id !== id; }); ui.open = null;
+    ui.flash = r.name + ' ya no está en tu panel.'; render();
   }
 
   function listHTML() {
     var rows = filterRows(ui.rows, ui.f);
-    if (!ui.rows.length) return '<div class="pc-list"><div class="pc-empty">Nadie te ha dado acceso todavía. Cuando una persona te invite desde "Mi equipo" con el permiso "Semáforo y registro", aparece acá. Quienes solo te dieron acceso a su ficha aparecen más abajo.</div></div>';
+    if (!ui.rows.length) return '<div class="pc-list"><div class="pc-empty">Nadie te ha dado acceso todavía. Crea tu link en "Invitar personas" y mándalo: quien lo acepte con el permiso "Semáforo y registro" aparece acá. También aparecen quienes te inviten desde su "Mi equipo". Quienes solo te dieron acceso a su ficha aparecen más abajo.</div></div>';
     if (!rows.length) return '<div class="pc-list"><div class="pc-empty">Nadie coincide con el filtro.</div></div>';
     return '<div class="pc-list">' + rows.map(function (r) { return '<div class="pc-row" id="pc_row_' + E(r.id) + '">' + headHTML(r) + (ui.open === r.id ? bodyHTML(r) : '') + '</div>'; }).join('') + '</div>';
   }
@@ -351,7 +364,7 @@
   }
 
   root.SizigiaCoach = Object.assign({}, core, {
-    mount: mount, markContacted: markContacted, send: send, saveCfg: saveCfg,
+    mount: mount, markContacted: markContacted, send: send, saveCfg: saveCfg, leave: leave,
     rowFor: function (id) { return (ui.rows || []).filter(function (r) { return r.id === id; })[0] || null; }, // portada de la ficha
     toggle: function (id) { ui.open = ui.open === id ? null : id; ui.cfg = null; ui.cfgMsg = ''; ui.flash = ''; renderList(); },
     setLevel: function (lv) { ui.f.level = ui.f.level === lv ? 'todos' : lv; render(); },
