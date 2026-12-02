@@ -531,7 +531,7 @@ async function loadCheckinsForClient(id) {
   view.checkins = data || [];
 }
 async function loadTranscriptsForClient(id) {
-  const { data } = await sb.from('transcripts').select('*').eq('patient_id', id).order('session_date', { ascending: false });
+  const { data } = await SizigiaAdmin.loadTranscripts(sb, id);
   view.transcripts = data || [];
 }
 
@@ -686,7 +686,7 @@ async function saveTranscript(clientId) {
 
 async function deleteTranscript(id, clientId) {
   if (!confirm('¿Eliminar esta transcripción?')) return;
-  await sb.from('transcripts').delete().eq('id', id);
+  await SizigiaAdmin.deleteTranscript(sb, id);
   await loadTranscriptsForClient(clientId);
   render();
 }
@@ -1056,7 +1056,7 @@ function renderStatusHTML() {
 // ritmo_semanal_rediseno_15-09.md §4), historial COMPLETO de accesos (no solo el último, a
 // diferencia de la columna de Estado — sirve para ver patrones de abandono), consultas
 // (transcripts) y exámenes (patient_exams). Check-ins y exámenes por admin_checkins() y admin_exam_dates(),
-// que registran el acceso en access_log (02-12); accesos y consultas siguen por RLS admin.
+// que registran el acceso en access_log (02-12); consultas por admin_transcripts(), que también lo registra; accesos por RLS admin.
 let patientFile = { patientId: null, checkins: [], logins: [], transcripts: [], exams: [], loaded: false, error: null };
 
 function openPatientFile(id) {
@@ -1071,7 +1071,7 @@ async function loadPatientFile(id) {
     const [{ data: checkins, error: e1 }, { data: logins, error: e2 }, { data: transcripts, error: e3 }, { data: exams, error: e4 }] = await Promise.all([
       SizigiaAdmin.loadCheckins(sb, id, 14),
       sb.from('patient_logins').select('logged_in_at').eq('patient_id', id).order('logged_in_at', { ascending: false }),
-      sb.from('transcripts').select('*').eq('patient_id', id).order('session_date', { ascending: false }),
+      SizigiaAdmin.loadTranscripts(sb, id),
       SizigiaAdmin.loadExamDates(sb, id)
     ]);
     if (e1 || e2 || e3 || e4) throw (e1 || e2 || e3 || e4);
