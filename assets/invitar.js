@@ -63,9 +63,10 @@
         '<span><b>' + E(s.label) + '</b><small>' + E(s.desc) + (s.sensitive ? '. Dato especialmente sensible: pídelo solo si lo necesitas para acompañarla.' : '') + '</small></span></label>';
     }).join('');
   }
+  // Plan del profesional (assets/limites.js): cupos, tope y personas en pausa. Va arriba de todo.
   function bodyHTML() {
     if (!st.loaded) return '<div class="inv-sub">Cargando…</div>';
-    var h = '';
+    var h = root.SizigiaLimites ? root.SizigiaLimites.boxHTML() : '';
     if (st.edit) {
       h += '<div class="inv-sub" style="margin-bottom:6px">¿Qué datos le pides a quien se sume? Cada persona ve tu pedido y elige qué te comparte; puede desmarcar cualquiera.</div>' + pickerHTML(st.edit.scopes);
       if (st.invite) h += '<div class="inv-warn">Al crear un link nuevo, el actual deja de funcionar. Quienes ya se sumaron siguen igual.</div>';
@@ -91,8 +92,10 @@
   function html() {
     ensureCss();
     if (!st.loaded) load();
-    var open = st.open != null ? st.open : (st.edit != null || st.emptyPanel);
-    var sum = st.invite ? 'Link activo · ' + joinedText(st.invite.joined).replace(' con este link', '').toLowerCase() : 'Suma a tus personas con un link';
+    var lv = root.SizigiaLimites ? root.SizigiaLimites.level(root.SizigiaLimites.state()) : 'ok';
+    var open = st.open != null ? st.open : (st.edit != null || st.emptyPanel || lv === 'paused' || lv === 'full');
+    var plan = root.SizigiaLimites ? root.SizigiaLimites.summary() : '';
+    var sum = plan ? (st.invite ? 'Link activo · ' : '') + plan : st.invite ? 'Link activo · ' + joinedText(st.invite.joined).replace(' con este link', '').toLowerCase() : 'Suma a tus personas con un link';
     return '<details class="inv" id="inv_box"' + (open ? ' open' : '') + ' ontoggle="SizigiaInvitar.setOpen(this.open)"><summary><span><b>Invitar personas</b> <span class="inv-sub">· ' + E(sum) + '</span></span><span class="inv-sub">Ver</span></summary>' +
       '<div class="inv-b">' + bodyHTML() + '</div></details>';
   }
@@ -126,8 +129,11 @@
   }
 
   root.SizigiaInvitar = Object.assign({}, core, {
-    // opts: { sb, demo, origin, emptyPanel (true si el panel no tiene personas: la tarjeta parte abierta) }
-    mount: function (opts) { st.sb = opts.sb || null; st.demo = !!opts.demo; st.origin = opts.origin || ''; st.emptyPanel = !!opts.emptyPanel; },
+    // opts: { sb, demo, origin, emptyPanel (true si el panel no tiene personas: la tarjeta parte abierta), demoPlan ('pausa' | 'lleno', solo demo) }
+    mount: function (opts) {
+      st.sb = opts.sb || null; st.demo = !!opts.demo; st.origin = opts.origin || ''; st.emptyPanel = !!opts.emptyPanel;
+      if (root.SizigiaLimites) root.SizigiaLimites.mount({ sb: st.sb, demo: st.demo, demoKind: opts.demoPlan, onChange: paint });
+    },
     html: html, create: create, revoke: revoke, copy: copy,
     edit: function () { st.edit = { scopes: st.invite ? Q.normalizeScopes(st.invite.scopes) : DEFAULT_SCOPES.slice() }; st.msg = ''; st.err = ''; st.open = true; paint(); },
     cancel: function () { st.edit = null; st.err = ''; paint(); },
