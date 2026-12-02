@@ -20,6 +20,15 @@ assert.match(R.validateSettings({ mode: 'comun', frequency: 'diaria', habits: '1
 assert.deepEqual(R.settingsSummary({ mode: 'comun', frequency: 'semanal', habits: ['Caminar', 'Agua'] }), { title: 'Registro: general semanal', body: 'Energía, sueño y estrés. Hábitos: Caminar, Agua.' });
 assert.equal(R.settingsSummary({ mode: 'comun', frequency: 'diaria', habits: [] }, 'Tomás').body, 'Energía, sueño y estrés. Sin hábitos definidos. Definido por Tomás.');
 assert.equal(R.settingsSummary({ mode: 'deportivo' }).title, 'Registro: deportivo diario');
+assert.equal(R.settingsSummary({ mode: 'deportivo' }).body, 'Sueño, fatiga, ánimo, dolor y carga de cada sesión.');
+assert.equal(R.settingsSummary({ mode: 'deportivo', habits: ['Dormir 7 horas', 'Agua 2 litros'] }).body,
+  'Sueño, fatiga, ánimo, dolor y carga de cada sesión. Hábitos: Dormir 7 horas, Agua 2 litros.', 'el deportivo nombra los hábitos (onboarding)');
+{ // 20261206: set_log_settings nombra los hábitos también en el deportivo; el resto de la función igual a 20261101
+  const fnOf = (f) => { const t = readFileSync(new URL('../supabase/migrations/' + f, import.meta.url), 'utf8'); const i = t.lastIndexOf('create or replace function public.set_log_settings('); return t.slice(i, t.indexOf('end $$;', i)).split(/\r?\n/); };
+  const a = fnOf('20261101_organizaciones.sql'), b = fnOf('20261206_hoja_vida_habitos.sql');
+  assert.equal(b.length, a.length + 1, 'una línea nueva');
+  assert.deepEqual(b.filter(l => !a.includes(l)), ["             || case when cardinality(v_habits) > 0 then ' Hábitos: ' || array_to_string(v_habits, ', ') || '.' else '' end"]);
+}
 
 // Validación del registro
 const hab = ['Caminar', 'Agua'];

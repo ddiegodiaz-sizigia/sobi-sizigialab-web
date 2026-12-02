@@ -60,8 +60,8 @@
   function settingsSummary(s, byName) {
     s = normalizeSettings(s);
     var title = 'Registro: ' + (s.mode === 'deportivo' ? 'deportivo diario' : s.frequency === 'semanal' ? 'general semanal' : 'general diario');
-    var body = s.mode === 'deportivo' ? 'Sueño, fatiga, ánimo, dolor y carga de cada sesión.'
-      : 'Energía, sueño y estrés. ' + (s.habits.length ? 'Hábitos: ' + s.habits.join(', ') + '.' : 'Sin hábitos definidos.');
+    var body = s.mode === 'deportivo' ? 'Sueño, fatiga, ánimo, dolor y carga de cada sesión.' + (s.habits.length ? ' Hábitos: ' + s.habits.join(', ') + '.' : '')
+      :'Energía, sueño y estrés. ' + (s.habits.length ? 'Hábitos: ' + s.habits.join(', ') + '.' : 'Sin hábitos definidos.');
     return { title: title, body: body + (byName ? ' Definido por ' + byName + '.' : '') };
   }
 
