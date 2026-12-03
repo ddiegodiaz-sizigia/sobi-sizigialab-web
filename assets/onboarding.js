@@ -116,6 +116,9 @@
     var h = has.slice(), i = h.indexOf(id); if (i >= 0) h.splice(i, 1); else h.push(id); return h;
   }
 
+  // Directorio: se ofrece a quien no marcó "Un profesional que ya me atiende" (Hoy le deja el acceso en "Lo que viene").
+  function offerDirectory(s) { return !!(s && (s.has || []).indexOf('profesional') < 0); }
+
   function plan(s) { return Plan.buildStarterPlan({ goals: s.goals, pillars: consentOk(s) ? s.pillars : {} }); }
 
   // Lo que se manda al servidor al crear la cuenta (paquete 2). Sin consentimiento, pilares = null.
@@ -230,6 +233,7 @@
             '<p>' + E(f.habit) + '</p><small>En tu registro diario: “' + E(f.short) + '”</small></div>';
         }).join('') +
         (p.refer ? '<div class="ob-refer"><b>Esto conviene verlo con un profesional.</b> Tu plan sirve igual, y cuando quieras puedes sumar a alguien de tu equipo desde Tok.</div>' : '') +
+        (offerDirectory(s) ? '<div class="ob-dir"><b>¿Quieres que te acompañe un profesional?</b> Al entrar vas a ver el directorio de Tok en Hoy: coaches, kinesiólogos, nutricionistas, psicólogos y médicos con ficha revisada por Sizigia Lab. Tú eliges a quién sumar y qué le compartes.</div>' : '') +
         programHTML(s, ctx) +
         '<p class="ob-sign">Plan base del ' + E(p.signedBy) + '</p><p class="ob-legal">' + E(p.disclaimer) + '</p>' + cta('Guardar mi plan');
     }
@@ -419,7 +423,7 @@
 
   var api = { PUBLICO: PUBLICO, TERMS_VERSION: TERMS_VERSION, friendlyError: friendlyError, KEY: KEY, STEPS: STEPS, MIN_AGE: MIN_AGE, MAX_GOALS: MAX_GOALS, CONSENT_VERSION: CONSENT_VERSION, MINUTES: MINUTES, STYLES: STYLES, ACTIVITY: ACTIVITY, HAS: HAS,
     fresh: fresh, load: load, consentOk: consentOk, age: age, visible: visible, progress: progress, validate: validate, next: next, prev: prev,
-    toggleGoal: toggleGoal, toggleHas: toggleHas, plan: plan, payload: payload, programs: programs, pickProgram: pickProgram, screen: screen, frame: frame, mount: mount };
+    toggleGoal: toggleGoal, toggleHas: toggleHas, offerDirectory: offerDirectory, plan: plan, payload: payload, programs: programs, pickProgram: pickProgram, screen: screen, frame: frame, mount: mount };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.TokOnboarding = api;
 })(typeof window !== 'undefined' ? window : this);

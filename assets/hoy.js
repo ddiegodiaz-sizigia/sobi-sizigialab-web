@@ -82,7 +82,7 @@
     }).filter(Boolean);
   }
 
-  // "Lo que viene": máximo tres pendientes concretos, cada uno con su destino. in: { invite: {name}|null, unread, meals: {meals, logged}|null, profileMissing }
+  // "Lo que viene": máximo tres pendientes concretos, cada uno con su destino. in: { invite: {name}|null, unread, meals: {meals, logged}|null, directory, profileMissing }
   function upcoming(input) {
     input = input || {};
     var out = [], n = Number(input.unread) || 0, m = input.meals;
@@ -90,6 +90,8 @@
     if (input.invite && input.invite.name) out.push({ key: 'invitacion', text: input.invite.name + ' te invitó a su equipo: elige qué le compartes', space: 'equipo', sub: 'equipo' });
     if (n > 0) out.push({ key: 'mensajes', text: n === 1 ? 'Tienes un mensaje nuevo de tu equipo' : 'Tienes ' + n + ' mensajes nuevos de tu equipo', space: 'equipo', sub: 'equipo' });
     if (m && m.meals > 0 && m.logged < m.meals) out.push({ key: 'comidas', text: m.logged ? 'Registraste ' + m.logged + ' de ' + m.meals + ' comidas de tu plan de hoy' : 'Tu plan de hoy tiene ' + m.meals + (m.meals === 1 ? ' comida' : ' comidas') + ' por registrar', space: 'cuerpo', sub: 'nutricion' });
+    // Directorio (assets/directorio.js): abre Mi equipo con la búsqueda abierta (act 'dir').
+    if (input.directory) out.push({ key: 'directorio', text: 'Busca a un profesional que te acompañe en el directorio de Tok', space: 'equipo', sub: 'equipo', act: 'dir' });
     if (input.profileMissing) out.push({ key: 'perfil', text: 'Completa tu perfil para ajustar tus referencias', space: 'equipo', sub: 'perfil' });
     return out.slice(0, 3);
   }
@@ -97,8 +99,13 @@
   // Tarjeta "Arma tu plan": solo a quien llegó sola (self_registered) y nunca hizo el onboarding (sin onboarding_responses).
   // Las personas de una organización no la ven: su plan lo arma su equipo.
   function needsPlan(info) { return !!(info && info.selfRegistered === true && info.hasAnswers === false); }
+  // Directorio en "Lo que viene": llegó sola, hizo el onboarding sin marcar "Un profesional que ya me atiende"
+  // y todavía no tiene a nadie con permiso activo. Se va solo cuando suma a alguien.
+  function wantsDirectory(info) {
+    return !!(info && info.selfRegistered === true && info.hasAnswers === true && info.hasPro === false && info.activeTeam === 0);
+  }
 
-  var core = { SPACES: SPACES, needsPlan: needsPlan, ORDER: ORDER, normalizeNav: normalizeNav, indicator: indicator, reading: reading, thirdMetric: thirdMetric, habitPoints: habitPoints, upcoming: upcoming };
+  var core = { SPACES: SPACES, needsPlan: needsPlan, wantsDirectory: wantsDirectory, ORDER: ORDER, normalizeNav: normalizeNav, indicator: indicator, reading: reading, thirdMetric: thirdMetric, habitPoints: habitPoints, upcoming: upcoming };
   if (typeof module !== 'undefined' && module.exports) { module.exports = core; return; }
 
   // ---------- Pantalla ----------
@@ -210,9 +217,10 @@
     h += tiles();
     h += chat();
     h += '<button class="v2-link" onclick="SizigiaHoy.go(\'historia\',\'tendencias\')">Ver mis tendencias →</button>';
-    var next = upcoming({ invite: root.SizigiaEquipo && root.SizigiaEquipo.pendingInvite ? root.SizigiaEquipo.pendingInvite() : null, unread: unread(), meals: root.SizigiaNutricion ? root.SizigiaNutricion.todaySummary() : null, profileMissing: root.SizigiaPerfil ? root.SizigiaPerfil.missing() : !!(state.profile && !state.profile.sex) });
+    var next = upcoming({ invite: root.SizigiaEquipo && root.SizigiaEquipo.pendingInvite ? root.SizigiaEquipo.pendingInvite() : null, unread: unread(), meals: root.SizigiaNutricion ? root.SizigiaNutricion.todaySummary() : null, directory: wantsDirectory(planState.info), profileMissing: root.SizigiaPerfil ? root.SizigiaPerfil.missing() : !!(state.profile && !state.profile.sex) });
     if (next.length) h += '<h3 class="v2-h3">Lo que viene</h3><div class="v2-next">' + next.map(function (x) {
-      return '<button type="button" onclick="SizigiaHoy.go(\'' + x.space + '\',\'' + x.sub + '\')"><span>' + E(x.text) + '</span><span aria-hidden="true">›</span></button>';
+      var on = x.act === 'dir' ? 'SizigiaHoy.findPro()' : 'SizigiaHoy.go(\'' + x.space + '\',\'' + x.sub + '\')';
+      return '<button type="button" onclick="' + on + '"><span>' + E(x.text) + '</span><span aria-hidden="true">›</span></button>';
     }).join('') + '</div>';
     return h;
   }
@@ -225,11 +233,20 @@
       planState = { pid: pid, info: null };
       Promise.all([
         supabaseClient.from('patients').select('self_registered').eq('id', pid).maybeSingle(),
-        supabaseClient.from('onboarding_responses').select('patient_id').eq('patient_id', pid).limit(1)
+        supabaseClient.from('onboarding_responses').select('has').eq('patient_id', pid).limit(1)
       ]).then(function (r) {
         if (planState.pid !== pid || r[0].error || r[1].error) return;
-        planState.info = { selfRegistered: !!(r[0].data && r[0].data.self_registered), hasAnswers: (r[1].data || []).length > 0 };
-        if (needsPlan(planState.info)) render();
+        var ans = (r[1].data || [])[0];
+        var info = { selfRegistered: !!(r[0].data && r[0].data.self_registered), hasAnswers: !!ans, hasPro: !!(ans && (ans.has || []).indexOf('profesional') >= 0), activeTeam: null };
+        planState.info = info;
+        if (needsPlan(info)) return render();
+        // Solo se pregunta por el equipo a quien podría ver el directorio.
+        if (!(info.selfRegistered && info.hasAnswers && !info.hasPro)) return;
+        return supabaseClient.rpc('my_care_team').then(function (t) {
+          if (planState.pid !== pid || t.error) return;
+          info.activeTeam = (t.data || []).filter(function (x) { return !x.revoked_at; }).length;
+          if (wantsDirectory(info)) render();
+        });
       }, function () {});
     }
     if (!needsPlan(planState.info)) return '';
@@ -308,6 +325,17 @@
 
   root.SizigiaHoy = Object.assign({}, core, {
     active: active, render: renderApp, go: go,
+    // "Lo que viene" → Mi equipo con el directorio abierto. Al volver a Hoy se pregunta de nuevo por el equipo.
+    findPro: function () {
+      planState.pid = null; go('equipo', 'equipo');
+      if (!root.SizigiaEquipo) return;
+      root.SizigiaEquipo.openDirectory();
+      // directorio.js puede tardar en cargar: espera la tarjeta (máx. 3 s) y baja hasta ella.
+      var t = 0, iv = setInterval(function () {
+        var el = document.getElementById('dir_persona');
+        if (el || ++t > 30) { clearInterval(iv); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+      }, 100);
+    },
     classic: function () { try { localStorage.setItem(KEY, '0'); } catch (e) {} flag = false; state.ui.tab = 'resumen'; saveState(); render(); }
   });
 })(typeof window !== 'undefined' ? window : globalThis);

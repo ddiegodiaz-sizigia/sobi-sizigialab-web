@@ -64,6 +64,7 @@ body.ob{background:var(--tk-crema);color:var(--tk-tinta);margin:0;min-height:100
 .ob-meta{font-size:12.5px;color:var(--tk-muted);white-space:nowrap}
 .ob-habit p{margin:0 0 8px;font-size:16.5px;font-weight:600;line-height:1.4}
 .ob-habit small{font-size:13px;color:var(--tk-muted)}
+.ob-dir{background:#F3F0E8;border:1px solid rgba(0,0,0,.08);border-radius:12px;padding:12px 14px;font-size:14.5px;line-height:1.45;margin:4px 0 14px}
 .ob-refer{background:#FBF1DF;border:1px solid rgba(233,163,58,.5);border-radius:12px;padding:12px 14px;font-size:14.5px;line-height:1.45;margin:4px 0 14px}
 .ob-sign{font-size:14px;font-weight:700;color:var(--tk-bosque);margin:14px 0 4px}
 .ob-err{color:var(--tk-ladrillo);font-size:14px;font-weight:600;margin:-4px 0 14px}
