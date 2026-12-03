@@ -24,6 +24,14 @@
   .detail .format li{padding:8px 0;border-top:1px solid var(--line-light);display:flex;gap:10px}
   .detail .format li::before{content:'—';color:var(--terra)}
   @media(max-width:760px){.detail{grid-template-columns:1fr}}
+  .stage{display:grid;grid-template-columns:1.25fr 1fr;gap:clamp(28px,5vw,64px);align-items:center}
+  .stage .ph{min-height:420px}
+  .stage h3{font-family:var(--serif);font-weight:300;font-size:clamp(1.5rem,2.8vw,2.1rem);margin:12px 0 14px}
+  .stage .meta{font-size:13px;letter-spacing:.04em;color:var(--on-light-dim);text-transform:uppercase}
+  .stage p{color:var(--on-light-dim);margin-bottom:12px}
+  .stage-band{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:12px}
+  .stage-band .ph{min-height:240px}
+  @media(max-width:860px){.stage{grid-template-columns:1fr}.stage .ph{min-height:300px}}
 </style>
 </head>
 <body>
@@ -34,6 +42,7 @@
     <button class="nav-toggle" aria-expanded="false" aria-label="Abrir menú">Menú</button>
     <nav class="nav-links">
       <a href="#formatos">Formatos</a>
+      <a href="#escenarios">Escenarios</a>
       <a href="#como">Cómo trabajamos</a>
       <a href="#doctor">Dr. Acuña</a>
       <a href="medicina-humana.html">Consulta Dr. Acuña</a>
@@ -46,7 +55,7 @@
 <main>
 
 <div class="hero compact">
-  <img class="bg" src="https://images.unsplash.com/photo-1560439513-74b037a25d84?auto=format&fit=crop&w=1800&q=70" alt="" onerror="this.remove()">
+  <img class="bg" src="assets/lapsyconf-3.jpg" alt="" style="object-position:70% 30%" onerror="this.remove()">
   <div class="hero-in">
     <div>
       <div class="eyebrow">Sizigia Lab · Empresas y eventos</div>
@@ -105,6 +114,31 @@
   </div>
 </section>
 
+<section id="escenarios">
+  <div class="wrap">
+    <div class="head reveal">
+      <div class="eyebrow">Escenarios</div>
+      <h2>Donde ha hablado el Dr. Acuña.</h2>
+      <p class="lead">Conferencias, encuentros académicos y escenarios de innovación donde comparte la medicina del estilo de vida con audiencias exigentes.</p>
+    </div>
+    <div class="stage reveal">
+      <figure class="ph"><img src="assets/lapsyconf-1.jpg" alt="El Dr. Manuel Acuña en LAPsyConf 2026, Universidad Adolfo Ibáñez" loading="lazy" style="object-position:40% 30%" onerror="this.remove()"><figcaption>LAPsyConf 2026 · Universidad Adolfo Ibáñez</figcaption></figure>
+      <div>
+        <div class="meta">18 de noviembre de 2026 · Campus Peñalolén, UAI</div>
+        <h3>Metabolizar la longevidad: de las zonas azules al N1</h3>
+        <p>Charla en LAPsyConf 2026, el encuentro sobre longevidad, salud mental y conciencia organizado por la Escuela de Psicología de la Universidad Adolfo Ibáñez, junto a más de 25 speakers nacionales e internacionales de neurociencia, biotecnología y bienestar.</p>
+        <p>Un recorrido desde los hábitos que comparten las poblaciones más longevas del mundo hasta cómo se traducen en un plan medible para cada persona.</p>
+        <div class="chips"><span class="chip l">Longevidad</span><span class="chip l">Zonas azules</span><span class="chip l">Medicina del estilo de vida</span></div>
+        <div class="cta-row"><a class="btn btn-dark" href="#cotiza">Llevar esta charla a tu equipo</a></div>
+      </div>
+    </div>
+    <div class="stage-band reveal">
+      <figure class="ph b"><img src="assets/lapsyconf-2.jpg" alt="El Dr. Acuña frente al público de LAPsyConf 2026" loading="lazy" style="object-position:40% 30%" onerror="this.remove()"><figcaption>Conversación con el público</figcaption></figure>
+      <figure class="ph c"><img src="assets/demo-day-tok.jpg" alt="Sizigia Lab en el Demo Day del Hub de Innovación Team Chile" loading="lazy" onerror="this.remove()"><figcaption>1.er lugar · Demo Day Hub de Innovación Team Chile 2026</figcaption></figure>
+    </div>
+  </div>
+</section>
+
 <section class="sand">
   <div class="wrap">
     <div class="head reveal">
@@ -119,6 +153,7 @@
       <span>Nutrición humana</span>
       <span>Relaciones y pertenencia</span>
       <span>Energía y rendimiento sostenido</span>
+      <span>Longevidad y zonas azules</span>
     </div>
   </div>
 </section>
