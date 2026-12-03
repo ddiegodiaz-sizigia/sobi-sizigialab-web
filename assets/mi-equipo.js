@@ -10,11 +10,11 @@
   var SCOPES = [
     { key: 'semaforo', label: 'Semáforo y registro', desc: 'tu registro diario o semanal: sueño, fatiga, ánimo, dolor y carga si es deportivo; energía, sueño, estrés y hábitos si es general', live: true },
     { key: 'lesiones', label: 'Lesiones', desc: 'tus lesiones, su estado, tratante y tu dolor diario por lesión', live: true },
-    { key: 'ciclo', label: 'Ciclo menstrual', desc: 'días de sangrado, flujo y síntomas', live: false, sensitive: true },
+    { key: 'ciclo', label: 'Ciclo menstrual', desc: 'días de sangrado, flujo y síntomas', live: true, sensitive: true },
     { key: 'nutricion', label: 'Nutrición', desc: 'tu plan de alimentación, adherencia y composición corporal', live: true },
     { key: 'examenes', label: 'Exámenes y documentos', desc: 'exámenes de laboratorio e informes que subas (sus resultados; el archivo, solo tú)', live: true },
-    { key: 'salud_mental', label: 'Salud mental', desc: 'registros y notas de salud mental', live: false, sensitive: true },
-    { key: 'bitacora', label: 'Hoja de vida', desc: 'tu línea de tiempo: notas, objetivos, hitos y consultas', live: false },
+    { key: 'salud_mental', label: 'Salud mental', desc: 'registros y notas de salud mental', live: true, sensitive: true },
+    { key: 'bitacora', label: 'Hoja de vida', desc: 'tu línea de tiempo: notas, objetivos, hitos y consultas', live: true },
     { key: 'equipo', label: 'Conversación del equipo', desc: 'escribirte y escribir sobre ti al resto de tu equipo, en hilos por tema. Solo lee los temas que también le compartes (por ejemplo, lesiones). De lo que tus profesionales hablan solo entre ellos ves que existe, no el contenido', live: true }
   ];
   var SCOPE_BY = {}; SCOPES.forEach(function (s) { SCOPE_BY[s.key] = s; });
