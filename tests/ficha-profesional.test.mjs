@@ -2,11 +2,11 @@ import { createRequire } from 'node:module'; import assert from 'node:assert/str
 const F = createRequire(import.meta.url)('../assets/ficha-profesional.js');
 const T = '2026-10-20';
 
-// Secciones según permisos: portada (si hay algún tema de la hoja de vida), Caso, lesiones, exámenes y nutrición; en ese orden
-assert.deepEqual(F.sections(['nutricion', 'semaforo', 'lesiones', 'ciclo']).map(s => s.key), ['portada', 'lesiones', 'nutricion'], 'la portada va primero si hay algún tema de la hoja de vida');
+// Secciones según permisos: portada (si hay algún tema de la hoja de vida), Caso, lesiones, exámenes, nutrición y ciclo; en ese orden
+assert.deepEqual(F.sections(['nutricion', 'semaforo', 'lesiones', 'ciclo']).map(s => s.key), ['portada', 'lesiones', 'nutricion', 'ciclo'], 'la portada va primero si hay algún tema de la hoja de vida');
 assert.deepEqual(F.sections(['semaforo']), []);
 assert.deepEqual(F.sections(null), []);
-assert.deepEqual(F.SECTIONS.map(s => s.rpc), ['case_feed', 'patient_lesiones', 'patient_examenes', 'patient_nutricion'], 'cada sección se lee por su función con registro de acceso');
+assert.deepEqual(F.SECTIONS.map(s => s.rpc), ['case_feed', 'patient_lesiones', 'patient_examenes', 'patient_nutricion', 'patient_ciclo'], 'cada sección se lee por su función con registro de acceso');
 assert.deepEqual(F.sections(['lesiones', 'equipo']).map(s => s.label), ['Portada', 'Caso', 'Lesiones'], 'portada y luego el Caso');
 assert.deepEqual(F.sections(['equipo']).map(s => s.key), ['equipo'], 'solo conversación: sin portada');
 assert.deepEqual(F.sections(['bitacora']).map(s => s.key), ['portada'], 'bitácora: solo la línea de tiempo');
