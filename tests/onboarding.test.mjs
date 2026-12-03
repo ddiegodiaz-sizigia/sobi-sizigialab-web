@@ -131,3 +131,10 @@ assert.match(O.validate('cuenta-sesion', { name: 'Ana', terms: false }, NOW), /c
 assert.equal(O.validate('cuenta-sesion', { name: 'Ana', terms: true }, NOW), '');
 assert.equal(O.validate('cuenta-sesion', { hasAccount: true }, NOW), '');
 console.log('onboarding con sesión: ok');
+
+// Directorio (03-12): se ofrece en el plan a quien no marcó "Un profesional que ya me atiende"
+assert.equal(O.offerDirectory({ has: [] }), true);
+assert.equal(O.offerDirectory({ has: ['gimnasio', 'wearable'] }), true);
+assert.equal(O.offerDirectory({ has: ['profesional'] }), false);
+assert.equal(O.offerDirectory(null), false);
+console.log('onboarding directorio OK');

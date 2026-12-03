@@ -77,3 +77,19 @@ assert.equal(H.needsPlan({ selfRegistered: true, hasAnswers: true }), false);
 assert.equal(H.needsPlan({ selfRegistered: false, hasAnswers: false }), false, 'persona de una organización');
 assert.equal(H.needsPlan(null), false, 'mientras carga no se muestra');
 console.log('hoy plan OK');
+
+// Directorio en "Lo que viene" (03-12): llegó sola, hizo el onboarding sin marcar profesional y no tiene equipo activo
+const base = { selfRegistered: true, hasAnswers: true, hasPro: false, activeTeam: 0 };
+assert.equal(H.wantsDirectory(base), true);
+assert.equal(H.wantsDirectory({ ...base, hasPro: true }), false, 'ya tiene un profesional');
+assert.equal(H.wantsDirectory({ ...base, activeTeam: 1 }), false, 'ya sumó a alguien');
+assert.equal(H.wantsDirectory({ ...base, activeTeam: null }), false, 'mientras carga el equipo no se muestra');
+assert.equal(H.wantsDirectory({ ...base, hasAnswers: false }), false, 'primero va "Arma tu plan"');
+assert.equal(H.wantsDirectory({ ...base, selfRegistered: false }), false, 'persona de una organización');
+assert.equal(H.wantsDirectory(null), false);
+const ud = H.upcoming({ directory: true });
+assert.deepEqual(ud.map(x => [x.key, x.space, x.sub, x.act]), [['directorio', 'equipo', 'equipo', 'dir']]);
+// La invitación y los mensajes van antes; el directorio antes de "Completa tu perfil"
+assert.deepEqual(H.upcoming({ invite: { name: 'Camila' }, unread: 1, directory: true, profileMissing: true }).map(x => x.key), ['invitacion', 'mensajes', 'directorio']);
+assert.deepEqual(H.upcoming({ directory: true, profileMissing: true }).map(x => x.key), ['directorio', 'perfil']);
+console.log('hoy directorio OK');
